@@ -184,6 +184,10 @@ import {
   VcsRemoveWorktreeInput,
   GitResolvePullRequestResult,
   GitRunStackedActionInput,
+  GitGenerateCommitMessagePreviewInput,
+  GitGenerateCommitMessagePreviewResult,
+  GitGeneratePullRequestPreviewInput,
+  GitGeneratePullRequestPreviewResult,
   VcsStatusInput,
   VcsBranchStatus,
   VcsStatusSubscriptionInput,
@@ -585,6 +589,8 @@ export const WS_METHODS = {
   vcsInit: "vcs.init",
 
   gitRunStackedAction: "git.runStackedAction",
+  gitGenerateCommitMessagePreview: "git.generateCommitMessagePreview",
+  gitGeneratePullRequestPreview: "git.generatePullRequestPreview",
   gitResolvePullRequest: "git.resolvePullRequest",
   gitPreparePullRequestThread: "git.preparePullRequestThread",
 
@@ -2064,6 +2070,18 @@ const WsGitRunStackedActionRpc = Rpc.make(WS_METHODS.gitRunStackedAction, {
   stream: true,
 });
 
+const WsGitGenerateCommitMessagePreviewRpc = Rpc.make(WS_METHODS.gitGenerateCommitMessagePreview, {
+  payload: GitGenerateCommitMessagePreviewInput,
+  success: GitGenerateCommitMessagePreviewResult,
+  error: Schema.Union([GitManagerServiceError, EnvironmentAuthorizationError]),
+});
+
+const WsGitGeneratePullRequestPreviewRpc = Rpc.make(WS_METHODS.gitGeneratePullRequestPreview, {
+  payload: GitGeneratePullRequestPreviewInput,
+  success: GitGeneratePullRequestPreviewResult,
+  error: Schema.Union([GitManagerServiceError, EnvironmentAuthorizationError]),
+});
+
 const WsGitResolvePullRequestRpc = Rpc.make(WS_METHODS.gitResolvePullRequest, {
   payload: GitPullRequestRefInput,
   success: GitResolvePullRequestResult,
@@ -2901,6 +2919,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsVcsPullRpc,
   WsVcsRefreshStatusRpc,
   WsGitRunStackedActionRpc,
+  WsGitGenerateCommitMessagePreviewRpc,
+  WsGitGeneratePullRequestPreviewRpc,
   WsGitResolvePullRequestRpc,
   WsGitPreparePullRequestThreadRpc,
   WsVcsListRefsRpc,

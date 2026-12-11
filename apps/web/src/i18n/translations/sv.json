@@ -1,4 +1,15 @@
 {
+  "6a472d66e4ba4d73": "Granska och bekräfta ditt commit. Meddelandet nedan genererades åt dig. Redigera det innan du committar.",
+  "5399981677a60d54": "Genererar commitmeddelande...",
+  "490656921a4912d8": "Genererar titel på pull request...",
+  "a2d1b0d13cd56629": "Genererar beskrivning...",
+  "f1b20923096a555b": "Generera om",
+  "57400923ab346c87": "Granska och bekräfta din pull request. Titeln och beskrivningen genererades åt dig. Redigera dem innan du skapar den.",
+  "e84c95274b07f7a5": "Head-branch",
+  "e4e14a69f7c9d950": "Skapa som utkast",
+  "3ac8ed47fe50bd34": "Titel",
+  "8ea19467b66d46c5": "Basgren",
+  "e662d790ad548a72": "Öppnar den här pull requesten som ett utkast i stället för redo för granskning.",
   "58340a699c9ec941": "Sidochatt",
   "80b5e637e4e2b99b": "Kommentarer måste förankras på en rad i diffen.",
   "ee478f4526b4ca8f": "Tråd",
@@ -7154,7 +7165,6 @@
     " är inte autentiserad. Öppna Inställningar -> Versionshantering och ärenden för hjälp med konfigurationen."
   ],
   "3166aac59e03e6b1": "Committa ändringar",
-  "0d2abe793e7a4c71": "Granska och bekräfta din commit. Lämna meddelandet tomt för att generera ett automatiskt.",
   "c1899370994a56c8": "Leverantör",
   "5278f972c1aa05e9": "Repo",
   "138b1600461284c3": "Sammanfattning",

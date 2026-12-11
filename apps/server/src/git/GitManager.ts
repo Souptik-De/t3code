@@ -31,6 +31,10 @@ import {
   GitResolvePullRequestResult,
   GitRunStackedActionInput,
   GitRunStackedActionResult,
+  GitGenerateCommitMessagePreviewInput,
+  GitGenerateCommitMessagePreviewResult,
+  GitGeneratePullRequestPreviewInput,
+  GitGeneratePullRequestPreviewResult,
   GitStackedAction,
   VcsStatusInput,
   type VcsStatusLocalResult,
@@ -268,6 +272,14 @@ export class GitManager extends Context.Service<
       input: GitRunStackedActionInput,
       options?: GitRunStackedActionOptions,
     ) => Effect.Effect<GitRunStackedActionResult, GitManagerServiceError>;
+    /** Generates a commit message for review without committing anything. */
+    readonly previewCommitMessage: (
+      input: GitGenerateCommitMessagePreviewInput,
+    ) => Effect.Effect<GitGenerateCommitMessagePreviewResult, GitManagerServiceError>;
+    /** Generates pull request content for review without pushing or opening a request. */
+    readonly previewPullRequest: (
+      input: GitGeneratePullRequestPreviewInput,
+    ) => Effect.Effect<GitGeneratePullRequestPreviewResult, GitManagerServiceError>;
     /** Pushes the checkout's branch when needed, then opens its PR or returns the one already open. */
     readonly createPullRequest: (input: {
       readonly cwd: string;
@@ -2818,6 +2830,90 @@ export const make = Effect.gen(function* () {
       );
   });
 
+  const resolveSourceControlTextGenerationSettings = Effect.fnUntraced(function* (
+    input: {
+      readonly cwd: string;
+      readonly threadId?: ThreadId | undefined;
+      readonly projectId?: ProjectId | undefined;
+    },
+    operation: string,
+  ) {
+    return yield* projectSettingsFor(input).pipe(
+      Effect.flatMap(({ settings, projectId }) =>
+        settings.sourceControlWriterModelSelection === null
+          ? Effect.succeed({
+              modelSelection: settings.textGenerationModelSelection,
+              projectId,
+              style: settings.sourceControlWritingStyle,
+            })
+          : providerRegistry.getProviders.pipe(
+              Effect.map((providers) => ({
+                modelSelection: ServerSettings.resolveSourceControlWriterModelSelection(
+                  settings,
+                  providers,
+                  projectId,
+                ),
+                projectId,
+                style: settings.sourceControlWritingStyle,
+              })),
+            ),
+      ),
+      Effect.mapError(
+        (cause) =>
+          new GitManagerError({
+            operation,
+            cwd: input.cwd,
+            detail: "Failed to get server settings.",
+            cause,
+          }),
+      ),
+    );
+  });
+
+  const generateChangeRequestContent = Effect.fn("generateChangeRequestContent")(function* (input: {
+    readonly settings: SourceControlTextGenerationSettings;
+    readonly cwd: string;
+    readonly threadId: ThreadId | undefined;
+    readonly emit: GitActionProgressEmitter;
+    readonly provider: SourceControlProvider.SourceControlProvider["Service"];
+    readonly baseBranch: string;
+    readonly baseRef: string;
+    readonly headBranch: string;
+  }) {
+    const { settings, cwd, threadId, emit, provider, baseBranch, baseRef, headBranch } = input;
+    const terms = sourceControlDefinitions.get(provider.kind).changeRequest;
+    yield* emit({
+      kind: "phase_started",
+      phase: "pr",
+      label: `Generating ${terms.shortLabel} content...`,
+    });
+    const baseRangeRef = yield* resolveBaseRangeRef(cwd, baseRef);
+    const rangeContext = yield* gitCore.readRangeContext(cwd, baseRangeRef);
+    const policy = yield* resolveStylePolicy(cwd, settings);
+    const changeRequestTemplate =
+      settings.style.followChangeRequestTemplates && provider.readChangeRequestTemplate
+        ? Option.getOrUndefined(
+            yield* provider.readChangeRequestTemplate({ cwd, treeish: baseRangeRef }),
+          )
+        : undefined;
+    const { history: threadContext, producedBy } = yield* readThreadContext(threadId);
+
+    return yield* textGeneration.generatePrContent({
+      cwd,
+      baseBranch,
+      headBranch,
+      commitSummary: limitContext(rangeContext.commitSummary, 20_000),
+      diffSummary: limitContext(rangeContext.diffSummary, 20_000),
+      diffPatch: limitContext(rangeContext.diffPatch, 60_000),
+      ...(changeRequestTemplate ? { changeRequestTemplate } : {}),
+      ...(threadContext ? { threadContext } : {}),
+      producedBy,
+      ...(policy ? { policy } : {}),
+      modelSelection: settings.modelSelection,
+      projectId: settings.projectId,
+    });
+  });
+
   const resolveCommitAndBranchSuggestion = Effect.fn("resolveCommitAndBranchSuggestion")(
     function* (input: {
       cwd: string;
@@ -3182,6 +3278,11 @@ export const make = Effect.gen(function* () {
     emit: GitActionProgressEmitter,
     pushRemoteRef: { readonly remoteName: string; readonly upstreamRef: string } | undefined,
     expectedBranch: string | undefined,
+    reviewedContent?: {
+      readonly title?: string | undefined;
+      readonly body?: string | undefined;
+      readonly draft?: boolean | undefined;
+    },
   ) =>
     openPrFromBranch(
       cwd,
@@ -3189,41 +3290,23 @@ export const make = Effect.gen(function* () {
       emit,
       pushRemoteRef,
       undefined,
-      false,
-      ({ provider, baseBranch, baseRef, headBranch }) =>
-        Effect.gen(function* () {
-          const terms = sourceControlDefinitions.get(provider.kind).changeRequest;
-          yield* emit({
-            kind: "phase_started",
-            phase: "pr",
-            label: `Generating ${terms.shortLabel} content...`,
-          });
-          const baseRangeRef = yield* resolveBaseRangeRef(cwd, baseRef);
-          const rangeContext = yield* gitCore.readRangeContext(cwd, baseRangeRef);
-          const policy = yield* resolveStylePolicy(cwd, settings);
-          const changeRequestTemplate =
-            settings.style.followChangeRequestTemplates && provider.readChangeRequestTemplate
-              ? Option.getOrUndefined(
-                  yield* provider.readChangeRequestTemplate({ cwd, treeish: baseRangeRef }),
-                )
-              : undefined;
-          const { history: threadContext, producedBy } = yield* readThreadContext(threadId);
-
-          return yield* textGeneration.generatePrContent({
-            cwd,
-            baseBranch,
-            headBranch,
-            commitSummary: limitContext(rangeContext.commitSummary, 20_000),
-            diffSummary: limitContext(rangeContext.diffSummary, 20_000),
-            diffPatch: limitContext(rangeContext.diffPatch, 60_000),
-            ...(changeRequestTemplate ? { changeRequestTemplate } : {}),
-            ...(threadContext ? { threadContext } : {}),
-            producedBy,
-            ...(policy ? { policy } : {}),
-            modelSelection: settings.modelSelection,
-            projectId: settings.projectId,
-          });
-        }),
+      reviewedContent?.draft ?? false,
+      ({ provider, baseBranch, baseRef, headBranch }) => {
+        const reviewedTitle = reviewedContent?.title?.trim();
+        if (reviewedTitle) {
+          return Effect.succeed({ title: reviewedTitle, body: reviewedContent?.body ?? "" });
+        }
+        return generateChangeRequestContent({
+          settings,
+          cwd,
+          threadId,
+          emit,
+          provider,
+          baseBranch,
+          baseRef,
+          headBranch,
+        });
+      },
       expectedBranch,
     );
 
@@ -4694,6 +4777,87 @@ export const make = Effect.gen(function* () {
     };
   });
 
+  const previewCommitMessage: GitManager["Service"]["previewCommitMessage"] = Effect.fn(
+    "previewCommitMessage",
+  )(function* (input) {
+    const settings = yield* resolveSourceControlTextGenerationSettings(
+      input,
+      "previewCommitMessage",
+    );
+    const details = yield* gitCore.statusDetails(input.cwd);
+    const suggestion = yield* resolveCommitAndBranchSuggestion({
+      cwd: input.cwd,
+      branch: details.branch,
+      ...(input.filePaths ? { filePaths: input.filePaths } : {}),
+      settings,
+    });
+    if (!suggestion) {
+      return yield* new GitManagerError({
+        operation: "previewCommitMessage",
+        cwd: input.cwd,
+        detail: "There are no changes to generate a commit message for.",
+      });
+    }
+    return {
+      subject: suggestion.subject,
+      body: suggestion.body,
+      commitMessage: suggestion.commitMessage,
+    };
+  });
+
+  const previewPullRequest: GitManager["Service"]["previewPullRequest"] = Effect.fn(
+    "previewPullRequest",
+  )(function* (input) {
+    const provider = yield* sourceControlProvider(input.cwd);
+    const details = yield* gitCore.statusDetails(input.cwd);
+    const branch = details.branch;
+    if (!branch) {
+      return yield* new GitManagerError({
+        operation: "previewPullRequest",
+        cwd: input.cwd,
+        detail: "Cannot preview a pull request from detached HEAD.",
+      });
+    }
+    const headContext = yield* resolveBranchHeadContext(input.cwd, {
+      branch,
+      upstreamRef: details.upstreamRef,
+    });
+    const resolved = yield* resolvePrBase(input.cwd, branch, details.upstreamRef, headContext);
+    if (resolved.baseBranch === branch && !headContext.isCrossRepository) {
+      return yield* new GitManagerError({
+        operation: "previewPullRequest",
+        cwd: input.cwd,
+        detail: `${branch} is the base branch. Check out a feature branch to preview a pull request.`,
+      });
+    }
+    const baseRangeRef = yield* resolveBaseRangeRef(input.cwd, resolved.baseRef);
+    const rangeContext = yield* gitCore.readRangeContext(input.cwd, baseRangeRef);
+    if (!rangeContext.commitSummary.trim() && !rangeContext.diffSummary.trim()) {
+      return yield* new GitManagerError({
+        operation: "previewPullRequest",
+        cwd: input.cwd,
+        detail: `There are no changes ahead of ${resolved.baseBranch} to preview.`,
+      });
+    }
+    const settings = yield* resolveSourceControlTextGenerationSettings(input, "previewPullRequest");
+    const generated = yield* generateChangeRequestContent({
+      settings,
+      cwd: input.cwd,
+      threadId: input.threadId,
+      emit: () => Effect.void,
+      provider,
+      baseBranch: resolved.baseBranch,
+      baseRef: resolved.baseRef,
+      headBranch: headContext.headBranch,
+    });
+    return {
+      title: generated.title,
+      body: generated.body,
+      baseBranch: resolved.baseBranch,
+      headBranch: headContext.headBranch,
+    };
+  });
+
   const runStackedAction: GitManager["Service"]["runStackedAction"] = Effect.fn("runStackedAction")(
     function* (input, options) {
       const progress = yield* createProgressEmitter(input, options);
@@ -4761,35 +4925,9 @@ export const make = Effect.gen(function* () {
         let commitMessageForStep = input.commitMessage;
         let preResolvedCommitSuggestion: CommitAndBranchSuggestion | undefined = undefined;
 
-        const textGenerationSettings = yield* projectSettingsFor(input).pipe(
-          Effect.flatMap(({ settings, projectId }) =>
-            settings.sourceControlWriterModelSelection === null
-              ? Effect.succeed({
-                  modelSelection: settings.textGenerationModelSelection,
-                  projectId,
-                  style: settings.sourceControlWritingStyle,
-                })
-              : providerRegistry.getProviders.pipe(
-                  Effect.map((providers) => ({
-                    modelSelection: ServerSettings.resolveSourceControlWriterModelSelection(
-                      settings,
-                      providers,
-                      projectId,
-                    ),
-                    projectId,
-                    style: settings.sourceControlWritingStyle,
-                  })),
-                ),
-          ),
-          Effect.mapError(
-            (cause) =>
-              new GitManagerError({
-                operation: "runStackedAction",
-                cwd: input.cwd,
-                detail: "Failed to get server settings.",
-                cause,
-              }),
-          ),
+        const textGenerationSettings = yield* resolveSourceControlTextGenerationSettings(
+          input,
+          "runStackedAction",
         );
 
         if (input.featureBranch) {
@@ -4889,6 +5027,7 @@ export const make = Effect.gen(function* () {
                       : undefined,
                     // The push sent this branch, so the request must not follow a later checkout.
                     currentBranch ?? undefined,
+                    { title: input.prTitle, body: input.prBody, draft: input.prDraft },
                   ),
                 ),
               )
@@ -4955,6 +5094,8 @@ export const make = Effect.gen(function* () {
     resolvePullRequest,
     preparePullRequestThread,
     runStackedAction,
+    previewCommitMessage,
+    previewPullRequest,
     createPullRequest,
     subscribePullRequestStateChanges: PubSub.subscribe(pullRequestStateChanges).pipe(
       Effect.map((subscription) => Stream.fromSubscription(subscription)),

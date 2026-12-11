@@ -40,6 +40,7 @@ import {
   GitBranchPlusIcon,
   GitCommitIcon,
   InfoIcon,
+  RefreshCwIcon,
   LockIcon,
   GlobeIcon,
 } from "lucide-react";
@@ -93,6 +94,8 @@ import { Tooltip, TooltipPopup, TooltipTrigger } from "~/components/ui/tooltip";
 import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
 import { useOpenInPreferredEditor } from "~/editorPreferences";
 import {
+  useGitCommitMessagePreview,
+  useGitPullRequestPreview,
   useGitStackedAction,
   useSourceControlActionRunning,
   useSourceControlPublishRepositoryAction,
@@ -190,14 +193,22 @@ interface PendingDefaultBranchAction {
   branchName: string;
   includesCommit: boolean;
   commitMessage?: string;
-  onConfirmed?: () => void;
+  prTitle?: string;
+  prBody?: string;
+  prDraft?: boolean;
+  /** Staged commit-then-PR flow: `onConfirmed` runs the local commit instead of the stacked action. */
+  stagedCommit?: boolean;
+  onConfirmed?: (featureBranch: boolean) => void;
   filePaths?: string[];
 }
 
 interface RunGitActionWithToastInput {
   action: GitStackedAction;
   commitMessage?: string;
-  onConfirmed?: () => void;
+  prTitle?: string;
+  prBody?: string;
+  prDraft?: boolean;
+  onConfirmed?: (featureBranch: boolean) => void;
   skipDefaultBranchPrompt?: boolean;
   expectedBranch?: string;
   statusOverride?: VcsStatusResult | null;
@@ -282,7 +293,7 @@ function getPublishProviderReadiness(
 
 const COMMIT_DIALOG_TITLE = msg("Commit changes");
 const COMMIT_DIALOG_DESCRIPTION = msg(
-  "Review and confirm your commit. Leave the message blank to auto-generate one.",
+  "Review and confirm your commit. The message below is generated for you. Edit it before committing.",
 );
 
 function GitActionItemIcon({
@@ -1038,11 +1049,33 @@ function CheckoutGitActionsControl({
     readonly createdBranch: string | null;
   } | null>(null);
   const [isEditingFiles, setIsEditingFiles] = useState(false);
+  const [commitDialogAction, setCommitDialogAction] = useState<GitStackedAction>("commit");
+  const [commitPreviewState, setCommitPreviewState] = useState<
+    "idle" | "loading" | "ready" | "failed"
+  >("idle");
+  const [commitPreviewError, setCommitPreviewError] = useState<string | null>(null);
+  const commitPreviewKeyRef = useRef<string | null>(null);
+  const commitPreviewRequestRef = useRef(0);
+  const [isPrDialogOpen, setIsPrDialogOpen] = useState(false);
+  const [prDialogTitle, setPrDialogTitle] = useState("");
+  const [prDialogBody, setPrDialogBody] = useState("");
+  const [prDraft, setPrDraft] = useState(false);
+  const [prPreviewState, setPrPreviewState] = useState<"idle" | "loading" | "ready" | "failed">(
+    "idle",
+  );
+  const [prPreviewError, setPrPreviewError] = useState<string | null>(null);
+  const [prPreviewInfo, setPrPreviewInfo] = useState<{
+    readonly baseBranch: string;
+    readonly headBranch: string;
+  } | null>(null);
+  const prPreviewRequestRef = useRef(0);
   const [isPublishDialogOpen, setIsPublishDialogOpen] = useState(false);
   const [inlineSuccess, setInlineSuccess] = useState<InlineGitActionSuccess | null>(null);
   const [pendingDefaultBranchAction, setPendingDefaultBranchAction] =
     useState<PendingDefaultBranchAction | null>(null);
   const sourceControlScope = { environmentId: activeEnvironmentId, cwd: gitCwd };
+  const commitMessagePreview = useGitCommitMessagePreview(sourceControlScope);
+  const pullRequestPreview = useGitPullRequestPreview(sourceControlScope);
   const vcsActionState = useAtomValue(vcsActionManager.stateAtom(sourceControlScope));
   const inlineSuccessExpired = useDeadlinePassed(inlineSuccess?.expiresAtMs ?? null);
   const visibleInlineSuccess = inlineSuccessExpired ? null : inlineSuccess;
@@ -1162,6 +1195,99 @@ function CheckoutGitActionsControl({
   const noneSelected = selectedFiles.length === 0;
   const selectedInsertions = selectedFiles.reduce((sum, f) => sum + f.insertions, 0);
   const selectedDeletions = selectedFiles.reduce((sum, f) => sum + f.deletions, 0);
+  const selectedFilePathsKey = selectedFiles.map((f) => f.path).join("\n");
+
+  const resetCommitPreview = () => {
+    commitPreviewKeyRef.current = null;
+    commitPreviewRequestRef.current += 1;
+    setCommitPreviewState("idle");
+    setCommitPreviewError(null);
+  };
+
+  const generateCommitPreview = async (force = false, selectionKey?: string) => {
+    const key = `${gitCwd ?? ""}\n${commitFilesStatus?.refName ?? ""}\n${selectionKey ?? selectedFilePathsKey}`;
+    if (!force && commitPreviewKeyRef.current === key) return;
+    commitPreviewKeyRef.current = key;
+    const requestId = ++commitPreviewRequestRef.current;
+    setCommitPreviewState("loading");
+    setCommitPreviewError(null);
+    const result = await commitMessagePreview.run({
+      ...(allSelected ? {} : { filePaths: selectedFiles.map((f) => f.path) }),
+      ...(owner?.threadId ? { threadId: owner.threadId } : {}),
+      ...(owner?.projectId ? { projectId: owner.projectId } : {}),
+    });
+    if (commitPreviewRequestRef.current !== requestId) return;
+    if (result._tag === "Failure") {
+      if (isAtomCommandInterrupted(result)) {
+        commitPreviewKeyRef.current = null;
+        setCommitPreviewState("idle");
+        return;
+      }
+      const error = squashAtomCommandFailure(result);
+      setCommitPreviewState("failed");
+      setCommitPreviewError(thrownErrorMessage(error, m) ?? gt`An error occurred.`);
+      return;
+    }
+    setDialogCommitMessage(result.value.commitMessage);
+    setCommitPreviewState("ready");
+  };
+
+  const generateCommitPreviewOnOpen = useEffectEvent((selectionKey: string) =>
+    generateCommitPreview(false, selectionKey),
+  );
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keeps the generated commit preview in step with the server text generation for the current file selection
+  useEffect(() => {
+    if (!isCommitDialogOpen || !hasCurrentCommitFiles || noneSelected) return;
+    // oxlint-disable-next-line react/set-state-in-effect -- starting generation marks the preview loading before awaiting the server
+    void generateCommitPreviewOnOpen(selectedFilePathsKey);
+  }, [isCommitDialogOpen, hasCurrentCommitFiles, noneSelected, selectedFilePathsKey]);
+
+  const generatePrPreview = async () => {
+    const requestId = ++prPreviewRequestRef.current;
+    setPrPreviewState("loading");
+    setPrPreviewError(null);
+    const result = await pullRequestPreview.run({
+      ...(owner?.threadId ? { threadId: owner.threadId } : {}),
+      ...(owner?.projectId ? { projectId: owner.projectId } : {}),
+    });
+    if (prPreviewRequestRef.current !== requestId) return;
+    if (result._tag === "Failure") {
+      if (isAtomCommandInterrupted(result)) {
+        setPrPreviewState("idle");
+        return;
+      }
+      const error = squashAtomCommandFailure(result);
+      setPrPreviewState("failed");
+      setPrPreviewError(thrownErrorMessage(error, m) ?? gt`An error occurred.`);
+      return;
+    }
+    setPrDialogTitle(result.value.title);
+    setPrDialogBody(result.value.body);
+    setPrPreviewInfo({
+      baseBranch: result.value.baseBranch,
+      headBranch: result.value.headBranch,
+    });
+    setPrPreviewState("ready");
+  };
+
+  const generatePrPreviewOnOpen = useEffectEvent(() => generatePrPreview());
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keeps the generated pull request preview in step with the server text generation when the dialog opens
+  useEffect(() => {
+    // oxlint-disable-next-line react/set-state-in-effect -- starting generation marks the preview loading before awaiting the server
+    if (isPrDialogOpen) void generatePrPreviewOnOpen();
+  }, [isPrDialogOpen]);
+
+  const openPrDialog = () => {
+    setPrDialogTitle("");
+    setPrDialogBody("");
+    setPrDraft(false);
+    setPrPreviewInfo(null);
+    setPrPreviewState("idle");
+    setPrPreviewError(null);
+    setIsPrDialogOpen(true);
+  };
 
   const initAction = useVcsInitAction(sourceControlScope);
   const runImmediateGitAction = useGitStackedAction(sourceControlScope);
@@ -1233,6 +1359,9 @@ function CheckoutGitActionsControl({
   async function runGitActionWithToast({
     action,
     commitMessage,
+    prTitle,
+    prBody,
+    prDraft,
     onConfirmed,
     skipDefaultBranchPrompt = false,
     expectedBranch,
@@ -1272,12 +1401,15 @@ function CheckoutGitActionsControl({
         branchName: actionBranch,
         includesCommit,
         ...(commitMessage ? { commitMessage } : {}),
+        ...(prTitle ? { prTitle } : {}),
+        ...(prBody !== undefined ? { prBody } : {}),
+        ...(prDraft !== undefined ? { prDraft } : {}),
         ...(onConfirmed ? { onConfirmed } : {}),
         ...(filePaths ? { filePaths } : {}),
       });
       return false;
     }
-    onConfirmed?.();
+    onConfirmed?.(featureBranch);
     setInlineSuccess(null);
 
     const scopedToastData = threadToastData ? { ...threadToastData } : undefined;
@@ -1291,6 +1423,9 @@ function CheckoutGitActionsControl({
       actionId,
       action,
       ...(commitMessage ? { commitMessage } : {}),
+      ...(prTitle ? { prTitle } : {}),
+      ...(prBody !== undefined ? { prBody } : {}),
+      ...(prDraft !== undefined ? { prDraft } : {}),
       ...(featureBranch ? { featureBranch } : {}),
       ...(expectedBranch !== undefined ? { expectedBranch } : {}),
       ...(filePaths ? { filePaths } : {}),
@@ -1358,13 +1493,21 @@ function CheckoutGitActionsControl({
     if (!pendingDefaultBranchAction || !canWriteSourceControl) return;
     if (featureBranch && (!canCreateFeatureBranch || featureBranchUnavailableReason !== null))
       return;
-    const { action, branchName, commitMessage, onConfirmed, filePaths } =
+    const { action, branchName, commitMessage, prTitle, prBody, prDraft, onConfirmed, filePaths } =
       pendingDefaultBranchAction;
     setPendingDefaultBranchAction(null);
+    if (onConfirmed) {
+      // Staged flow: the callback runs the local commit (on a feature branch when chosen),
+      // then opens the pull request dialog instead of the stacked action.
+      onConfirmed(featureBranch);
+      return;
+    }
     void runGitActionWithToast({
       action,
       ...(commitMessage ? { commitMessage } : {}),
-      ...(onConfirmed ? { onConfirmed } : {}),
+      ...(prTitle ? { prTitle } : {}),
+      ...(prBody !== undefined ? { prBody } : {}),
+      ...(prDraft !== undefined ? { prDraft } : {}),
       ...(filePaths ? { filePaths } : {}),
       featureBranch,
       skipDefaultBranchPrompt: true,
@@ -1372,19 +1515,76 @@ function CheckoutGitActionsControl({
     });
   };
 
+  const runStagedCommit = async (
+    featureBranch: boolean,
+    payload: {
+      readonly commitMessage: string;
+      readonly filePaths?: string[];
+      readonly expectedBranch?: string;
+    },
+  ) => {
+    const committed = await runGitActionWithToast({
+      action: "commit",
+      ...(payload.commitMessage ? { commitMessage: payload.commitMessage } : {}),
+      ...(payload.filePaths ? { filePaths: payload.filePaths } : {}),
+      ...(payload.expectedBranch ? { expectedBranch: payload.expectedBranch } : {}),
+      statusOverride: commitFilesStatus,
+      featureBranch,
+      skipDefaultBranchPrompt: true,
+    });
+    if (committed) openPrDialog();
+    return committed;
+  };
+
   const runDialogAction = async (featureBranch: boolean) => {
     if (!isCommitDialogOpen || !hasCurrentCommitFiles || noneSelected) return;
     const commitMessage = dialogCommitMessage.trim();
+    const dialogAction = commitDialogAction;
+    const filePaths = !allSelected ? selectedFiles.map((f) => f.path) : undefined;
+    const expectedBranch = commitFilesStatus?.refName ?? undefined;
 
     setIsCommitDialogOpen(false);
     setDialogCommitMessage("");
     setIsEditingFiles(false);
+    resetCommitPreview();
+
+    if (dialogAction === "commit_push_pr") {
+      // Stage locally first: the reviewed commit lands, then the pull request dialog opens.
+      if (commitDialogIsDefaultRef && !featureBranch && expectedBranch) {
+        setPendingDefaultBranchAction({
+          action: "commit_push_pr",
+          branchName: expectedBranch,
+          includesCommit: true,
+          commitMessage,
+          ...(filePaths ? { filePaths } : {}),
+          stagedCommit: true,
+          onConfirmed: (confirmedFeatureBranch) => {
+            void runStagedCommit(confirmedFeatureBranch, {
+              commitMessage,
+              ...(filePaths ? { filePaths } : {}),
+              expectedBranch,
+            });
+          },
+        });
+        return;
+      }
+      const committed = await runStagedCommit(featureBranch, {
+        commitMessage,
+        ...(filePaths ? { filePaths } : {}),
+        ...(expectedBranch ? { expectedBranch } : {}),
+      });
+      if (!committed && commitMessage) {
+        // Keep a typed message for the retry unless the user already started a new one.
+        setDialogCommitMessage((current) => current || commitMessage);
+      }
+      return;
+    }
 
     const committed = await runGitActionWithToast({
-      action: "commit",
+      action: dialogAction,
       ...(commitMessage ? { commitMessage } : {}),
-      ...(!allSelected ? { filePaths: selectedFiles.map((f) => f.path) } : {}),
-      ...(commitFilesStatus?.refName ? { expectedBranch: commitFilesStatus.refName } : {}),
+      ...(filePaths ? { filePaths } : {}),
+      ...(expectedBranch ? { expectedBranch } : {}),
       statusOverride: commitFilesStatus,
       featureBranch,
       skipDefaultBranchPrompt: featureBranch,
@@ -1393,6 +1593,18 @@ function CheckoutGitActionsControl({
       // Keep a typed message for the retry unless the user already started a new one.
       setDialogCommitMessage((current) => current || commitMessage);
     }
+  };
+
+  const runPrDialogAction = async () => {
+    const title = prDialogTitle.trim();
+    if (!title || prPreviewState === "loading") return;
+    setIsPrDialogOpen(false);
+    await runGitActionWithToast({
+      action: "create_pr",
+      prTitle: title,
+      prBody: prDialogBody,
+      prDraft,
+    });
   };
 
   const runQuickAction = () => {
@@ -1448,7 +1660,19 @@ function CheckoutGitActionsControl({
       return;
     }
     if (quickAction.action) {
-      void runGitActionWithToast({ action: quickAction.action });
+      const action = quickAction.action;
+      if (action === "push") {
+        void runGitActionWithToast({ action });
+        return;
+      }
+      if (action === "create_pr") {
+        openPrDialog();
+        return;
+      }
+      setCommitDialogAction(action);
+      setIsEditingFiles(false);
+      resetCommitPreview();
+      setIsCommitDialogOpen(true);
     }
   };
 
@@ -1459,10 +1683,12 @@ function CheckoutGitActionsControl({
       return;
     }
     if (item.dialogAction === "create_pr") {
-      void runGitActionWithToast({ action: "create_pr" });
+      openPrDialog();
       return;
     }
+    setCommitDialogAction("commit");
     setIsEditingFiles(false);
+    resetCommitPreview();
     setIsCommitDialogOpen(true);
   };
 
@@ -1842,6 +2068,7 @@ function CheckoutGitActionsControl({
             setDialogCommitMessage("");
             setExcludedFiles(new Set());
             setIsEditingFiles(false);
+            resetCommitPreview();
           }
         }}
       >
@@ -2024,15 +2251,45 @@ function CheckoutGitActionsControl({
               </div>
             </div>
             <div className="space-y-1">
-              <p className="text-sm font-medium">
-                <T>Commit message (optional)</T>
-              </p>
+              <div className="flex items-center justify-between">
+                <p className="text-sm font-medium">
+                  <T>Commit message (optional)</T>
+                </p>
+                <Button
+                  variant="ghost"
+                  size="xs"
+                  disabled={commitPreviewState === "loading" || noneSelected}
+                  onClick={() => void generateCommitPreview(true)}
+                >
+                  <RefreshCwIcon className="size-3.5" aria-hidden />
+                  <T>Regenerate</T>
+                </Button>
+              </div>
               <Textarea
                 value={dialogCommitMessage}
                 onChange={(event) => setDialogCommitMessage(event.target.value)}
-                placeholder={gt`Leave empty to auto-generate`}
+                placeholder={
+                  commitPreviewState === "loading"
+                    ? gt`Generating commit message...`
+                    : gt`Leave empty to auto-generate`
+                }
                 size="sm"
               />
+              {commitPreviewError !== null ? (
+                <div
+                  role="alert"
+                  className="flex items-center justify-between gap-2 rounded-lg border border-destructive/20 bg-destructive/5 px-3 py-2 text-xs text-destructive"
+                >
+                  <span className="min-w-0 break-words">{commitPreviewError}</span>
+                  <Button
+                    variant="outline"
+                    size="xs"
+                    onClick={() => void generateCommitPreview(true)}
+                  >
+                    <T>Retry</T>
+                  </Button>
+                </div>
+              ) : null}
             </div>
           </DialogPanel>
           <DialogFooter variant="bare">
@@ -2044,6 +2301,7 @@ function CheckoutGitActionsControl({
                 setDialogCommitMessage("");
                 setExcludedFiles(new Set());
                 setIsEditingFiles(false);
+                resetCommitPreview();
               }}
             >
               <T>Cancel</T>
@@ -2051,17 +2309,163 @@ function CheckoutGitActionsControl({
             <Button
               variant="outline"
               size="sm"
-              disabled={!canCreateFeatureBranch || noneSelected}
+              disabled={
+                !canCreateFeatureBranch ||
+                noneSelected ||
+                commitPreviewState === "loading" ||
+                dialogCommitMessage.trim() === ""
+              }
               onClick={() => void runDialogAction(true)}
             >
               <T>Commit on new branch</T>
             </Button>
             <Button
               size="sm"
-              disabled={!canWriteSourceControl || noneSelected}
+              disabled={
+                !canWriteSourceControl ||
+                noneSelected ||
+                commitPreviewState === "loading" ||
+                dialogCommitMessage.trim() === ""
+              }
               onClick={() => void runDialogAction(false)}
             >
               <T context="verb">Commit</T>
+            </Button>
+          </DialogFooter>
+        </DialogPopup>
+      </Dialog>
+
+      <Dialog
+        open={isPrDialogOpen}
+        onOpenChange={(open) => {
+          if (!open) setIsPrDialogOpen(false);
+        }}
+      >
+        <DialogPopup>
+          <DialogHeader>
+            <DialogTitle>
+              {gt`Create ${select(
+                { term: changeRequestTermKind(changeRequestTerminology) },
+                {
+                  mr: "MR",
+                  cr: "change request",
+                  other: "PR",
+                },
+              )}`}
+            </DialogTitle>
+            <DialogDescription>
+              <T>
+                Review and confirm your pull request. The title and description are generated for
+                you. Edit them before creating it.
+              </T>
+            </DialogDescription>
+          </DialogHeader>
+          <DialogPanel>
+            <div className="space-y-3">
+              {prPreviewInfo !== null ? (
+                <div className="grid grid-cols-[auto_1fr] items-center gap-x-2 gap-y-1 rounded-xl bg-zinc-25 p-3 text-sm ring-1 ring-black/5 dark:bg-white/[0.035] dark:ring-white/5">
+                  <span className="text-muted-foreground">
+                    <T>Base branch</T>
+                  </span>
+                  <span className="min-w-0 truncate font-medium">{prPreviewInfo.baseBranch}</span>
+                  <span className="text-muted-foreground">
+                    <T>Head branch</T>
+                  </span>
+                  <span className="min-w-0 truncate font-medium">{prPreviewInfo.headBranch}</span>
+                </div>
+              ) : null}
+              <div className="space-y-1">
+                <p className="text-sm font-medium">
+                  <T>Title</T>
+                </p>
+                <Input
+                  value={prDialogTitle}
+                  onChange={(event) => setPrDialogTitle(event.target.value)}
+                  placeholder={
+                    prPreviewState === "loading" ? gt`Generating pull request title...` : undefined
+                  }
+                  size="sm"
+                />
+              </div>
+              <div className="space-y-1">
+                <p className="text-sm font-medium">
+                  <T>Description</T>
+                </p>
+                <Textarea
+                  value={prDialogBody}
+                  onChange={(event) => setPrDialogBody(event.target.value)}
+                  placeholder={
+                    prPreviewState === "loading" ? gt`Generating description...` : undefined
+                  }
+                  rows={8}
+                  size="sm"
+                />
+              </div>
+              {prPreviewError !== null ? (
+                <div
+                  role="alert"
+                  className="flex items-center justify-between gap-2 rounded-lg border border-destructive/20 bg-destructive/5 px-3 py-2 text-xs text-destructive"
+                >
+                  <span className="min-w-0 break-words">{prPreviewError}</span>
+                  <Button variant="outline" size="xs" onClick={() => void generatePrPreview()}>
+                    <T>Retry</T>
+                  </Button>
+                </div>
+              ) : null}
+              <label className="flex items-start gap-2 text-sm">
+                <Checkbox
+                  checked={prDraft}
+                  onCheckedChange={(checked) => setPrDraft(checked === true)}
+                  className="mt-0.5"
+                />
+                <span>
+                  <span className="font-medium">
+                    <T>Create as draft</T>
+                  </span>
+                  <span className="block text-xs text-muted-foreground">
+                    <T>Open this pull request as a draft instead of ready for review.</T>
+                  </span>
+                </span>
+              </label>
+            </div>
+          </DialogPanel>
+          <DialogFooter variant="bare">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setIsPrDialogOpen(false);
+                setPrDialogTitle("");
+                setPrDialogBody("");
+                setPrPreviewInfo(null);
+                setPrPreviewState("idle");
+                setPrPreviewError(null);
+              }}
+            >
+              <T>Cancel</T>
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={prPreviewState === "loading"}
+              onClick={() => void generatePrPreview()}
+            >
+              <RefreshCwIcon className="size-3.5" aria-hidden />
+              <T>Regenerate</T>
+            </Button>
+            <Button
+              size="sm"
+              disabled={prPreviewState === "loading" || prDialogTitle.trim() === ""}
+              onClick={() => void runPrDialogAction()}
+            >
+              {gt`Create ${select(
+                { term: changeRequestTermKind(changeRequestTerminology) },
+                {
+                  mr: "MR",
+                  cr: "change request",
+                  other: "PR",
+                },
+              )}`}
             </Button>
           </DialogFooter>
         </DialogPopup>
@@ -2100,7 +2504,16 @@ function CheckoutGitActionsControl({
               className="w-full sm:mr-auto sm:w-auto"
               variant="outline"
               size="sm"
-              onClick={() => setPendingDefaultBranchAction(null)}
+              onClick={() => {
+                if (
+                  pendingDefaultBranchAction?.stagedCommit &&
+                  pendingDefaultBranchAction.commitMessage
+                ) {
+                  const message = pendingDefaultBranchAction.commitMessage;
+                  setDialogCommitMessage((current) => current || message);
+                }
+                setPendingDefaultBranchAction(null);
+              }}
             >
               <T>Abort</T>
             </Button>

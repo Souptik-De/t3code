@@ -16,6 +16,7 @@ import {
   EnvironmentAuthorizationError,
   type EnvironmentId,
   type GitResolvePullRequestResult,
+  type ProjectId,
   type SourceControlCloneProtocol,
   type SourceControlProviderKind,
   type SourceControlRepositoryVisibility,
@@ -234,6 +235,73 @@ export function useGitStackedAction(scope: SourceControlActionScope) {
     action,
     managedExternally: true,
   });
+}
+
+export function useGitCommitMessagePreview(scope: SourceControlActionScope) {
+  const generate = useAtomCommand(gitEnvironment.generateCommitMessagePreview, {
+    reportFailure: false,
+  });
+  const run = async (input: {
+    readonly filePaths?: readonly string[];
+    readonly threadId?: ThreadId;
+    readonly projectId?: ProjectId;
+  }) => {
+    const target = resolveScope(scope);
+    if (
+      target === null ||
+      !readEnvironmentScope(target.environmentId, AuthSourceControlWriteScope)
+    ) {
+      return AsyncResult.failure<never, EnvironmentAuthorizationError>(
+        Cause.fail(
+          new EnvironmentAuthorizationError({
+            requiredScope: AuthSourceControlWriteScope,
+            message: m(msg("This connection cannot change source control.")),
+          }),
+        ),
+      );
+    }
+    return generate({
+      environmentId: target.environmentId,
+      input: {
+        cwd: target.cwd,
+        ...(input.filePaths ? { filePaths: [...input.filePaths] } : {}),
+        ...(input.threadId ? { threadId: input.threadId } : {}),
+        ...(input.projectId ? { projectId: input.projectId } : {}),
+      },
+    });
+  };
+  return { run };
+}
+
+export function useGitPullRequestPreview(scope: SourceControlActionScope) {
+  const generate = useAtomCommand(gitEnvironment.generatePullRequestPreview, {
+    reportFailure: false,
+  });
+  const run = async (input: { readonly threadId?: ThreadId; readonly projectId?: ProjectId }) => {
+    const target = resolveScope(scope);
+    if (
+      target === null ||
+      !readEnvironmentScope(target.environmentId, AuthSourceControlWriteScope)
+    ) {
+      return AsyncResult.failure<never, EnvironmentAuthorizationError>(
+        Cause.fail(
+          new EnvironmentAuthorizationError({
+            requiredScope: AuthSourceControlWriteScope,
+            message: m(msg("This connection cannot change source control.")),
+          }),
+        ),
+      );
+    }
+    return generate({
+      environmentId: target.environmentId,
+      input: {
+        cwd: target.cwd,
+        ...(input.threadId ? { threadId: input.threadId } : {}),
+        ...(input.projectId ? { projectId: input.projectId } : {}),
+      },
+    });
+  };
+  return { run };
 }
 
 export function useSourceControlPublishRepositoryAction(scope: SourceControlActionScope) {

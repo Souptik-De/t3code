@@ -1,4 +1,15 @@
 {
+  "6a472d66e4ba4d73": "Vérifiez et confirmez votre commit. Le message ci-dessous a été généré pour vous. Modifiez-le avant de valider.",
+  "5399981677a60d54": "Génération du message de commit...",
+  "490656921a4912d8": "Génération du titre de la pull request...",
+  "a2d1b0d13cd56629": "Génération de la description...",
+  "f1b20923096a555b": "Régénérer",
+  "57400923ab346c87": "Vérifiez et confirmez votre pull request. Le titre et la description ont été générés pour vous. Modifiez-les avant la création.",
+  "e84c95274b07f7a5": "Branche source",
+  "e4e14a69f7c9d950": "Créer en brouillon",
+  "3ac8ed47fe50bd34": "Titre",
+  "8ea19467b66d46c5": "Branche de base",
+  "e662d790ad548a72": "Ouvrir cette pull request en brouillon plutôt qu'en attente de relecture.",
   "58340a699c9ec941": "Discussion annexe",
   "80b5e637e4e2b99b": "Les commentaires doivent être rattachés à une ligne du diff.",
   "ee478f4526b4ca8f": "Fil",
@@ -7263,7 +7274,6 @@
     " n’est pas authentifié. Ouvrez Paramètres -> Gestion de versions et tickets pour savoir comment le configurer."
   ],
   "3166aac59e03e6b1": "Commiter les modifications",
-  "0d2abe793e7a4c71": "Vérifiez et confirmez votre commit. Laissez le message vide pour en générer un automatiquement.",
   "c1899370994a56c8": "Fournisseur",
   "5278f972c1aa05e9": "Dépôt",
   "138b1600461284c3": "Résumé",

@@ -1,4 +1,15 @@
 {
+  "6a472d66e4ba4d73": "Revise e confirme seu commit. A mensagem abaixo foi gerada para você. Edite-a antes de confirmar.",
+  "5399981677a60d54": "Gerando mensagem de commit...",
+  "490656921a4912d8": "Gerando título do pull request...",
+  "a2d1b0d13cd56629": "Gerando descrição...",
+  "f1b20923096a555b": "Gerar novamente",
+  "57400923ab346c87": "Revise e confirme seu pull request. O título e a descrição foram gerados para você. Edite-os antes de criar.",
+  "e84c95274b07f7a5": "Branch head",
+  "e4e14a69f7c9d950": "Criar como rascunho",
+  "3ac8ed47fe50bd34": "Título",
+  "8ea19467b66d46c5": "Branch base",
+  "e662d790ad548a72": "Abre este pull request como rascunho em vez de pronto para revisão.",
   "58340a699c9ec941": "Chat paralelo",
   "80b5e637e4e2b99b": "Os comentários devem estar vinculados a uma linha dentro do diff.",
   "ee478f4526b4ca8f": "Thread",
@@ -7216,7 +7227,6 @@
     " não está autenticado. Abra Configurações -> Controle de versão e issues para ver as instruções de configuração."
   ],
   "3166aac59e03e6b1": "Fazer commit das alterações",
-  "0d2abe793e7a4c71": "Revise e confirme o commit. Deixe a mensagem em branco para gerá-la automaticamente.",
   "c1899370994a56c8": "Provedor",
   "5278f972c1aa05e9": "Repositório",
   "138b1600461284c3": "Resumo",

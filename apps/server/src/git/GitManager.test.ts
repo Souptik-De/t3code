@@ -616,6 +616,9 @@ function runStackedAction(
     action: "commit" | "push" | "create_pr" | "commit_push" | "commit_push_pr";
     actionId?: string;
     commitMessage?: string;
+    prTitle?: string;
+    prBody?: string;
+    prDraft?: boolean;
     featureBranch?: boolean;
     expectedBranch?: string;
     filePaths?: readonly string[];
@@ -3434,6 +3437,134 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
         ).toBe(true);
       }),
   );
+
+  describe("git action previews and reviewed pull request content", () => {
+    /** A pushed feature branch with one commit ahead of `main` on a bare remote. */
+    const featureRepo = Effect.fn(function* () {
+      const repoDir = yield* makeTempDir("t3code-git-manager-");
+      yield* initRepo(repoDir);
+      const remoteDir = yield* createBareRemote();
+      yield* runGit(repoDir, ["remote", "add", "origin", remoteDir]);
+      yield* runGit(repoDir, ["push", "-u", "origin", "main"]);
+      yield* runGit(repoDir, ["checkout", "-b", "feature/preview"]);
+      NodeFS.writeFileSync(NodePath.join(repoDir, "feature.txt"), "feature\n");
+      yield* runGit(repoDir, ["add", "feature.txt"]);
+      yield* runGit(repoDir, ["commit", "-m", "Feature commit"]);
+      yield* runGit(repoDir, ["push", "-u", "origin", "feature/preview"]);
+      return repoDir;
+    });
+
+    const createdDrafts = (calls: ReadonlyArray<FakeProviderCall>) =>
+      calls.flatMap((call) => (call.operation === "createChangeRequest" ? [call.draft] : []));
+
+    it.effect("previews a generated commit message without committing", () =>
+      Effect.gen(function* () {
+        const repoDir = yield* makeTempDir("t3code-git-manager-");
+        yield* initRepo(repoDir);
+        NodeFS.writeFileSync(NodePath.join(repoDir, "README.md"), "hello\npreview\n");
+        const headBefore = (yield* runGit(repoDir, ["rev-parse", "HEAD"])).stdout;
+        const { manager } = yield* makeManager({
+          textGeneration: {
+            generateCommitMessage: () =>
+              Effect.succeed({ subject: "Preview subject", body: "Preview body" }),
+          },
+        });
+
+        const preview = yield* manager.previewCommitMessage({ cwd: repoDir });
+
+        expect(preview).toEqual({
+          subject: "Preview subject",
+          body: "Preview body",
+          commitMessage: "Preview subject\n\nPreview body",
+        });
+        expect((yield* runGit(repoDir, ["rev-parse", "HEAD"])).stdout).toBe(headBefore);
+        expect((yield* runGit(repoDir, ["status", "--porcelain"])).stdout).toContain("README.md");
+      }),
+    );
+
+    it.effect("previews pull request content without opening a request", () =>
+      Effect.gen(function* () {
+        const repoDir = yield* featureRepo();
+        const headBefore = (yield* runGit(repoDir, ["rev-parse", "HEAD"])).stdout;
+        const { manager, providerCalls } = yield* makeManager({
+          providerScenario: { prListSequence: [[], []] },
+          textGeneration: {
+            generatePrContent: () => Effect.succeed({ title: "Preview PR", body: "Preview body" }),
+          },
+        });
+
+        const preview = yield* manager.previewPullRequest({ cwd: repoDir });
+
+        expect(preview).toEqual({
+          title: "Preview PR",
+          body: "Preview body",
+          baseBranch: "main",
+          headBranch: "feature/preview",
+        });
+        expect(created(providerCalls)).toHaveLength(0);
+        expect((yield* runGit(repoDir, ["rev-parse", "HEAD"])).stdout).toBe(headBefore);
+      }),
+    );
+
+    it.effect("opens a draft pull request with reviewed content and skips generation", () =>
+      Effect.gen(function* () {
+        const repoDir = yield* featureRepo();
+        let generated = false;
+        const { manager, providerCalls } = yield* makeManager({
+          providerScenario: { prListSequence: [[], []] },
+          textGeneration: {
+            generatePrContent: () => {
+              generated = true;
+              return Effect.succeed({ title: "Generated", body: "Generated body" });
+            },
+          },
+        });
+
+        const result = yield* runStackedAction(manager, {
+          cwd: repoDir,
+          action: "create_pr",
+          prTitle: "Reviewed title",
+          prBody: "Reviewed body",
+          prDraft: true,
+        });
+
+        expect(result.pr).toMatchObject({ status: "created", title: "Reviewed title" });
+        expect(generated).toBe(false);
+        expect(createdDrafts(providerCalls)).toEqual([true]);
+        expect(
+          providerCalls.flatMap((call) =>
+            call.operation === "createChangeRequest" ? [call.title] : [],
+          ),
+        ).toEqual(["Reviewed title"]);
+      }),
+    );
+
+    it.effect("drafts a generated pull request when only the draft choice is reviewed", () =>
+      Effect.gen(function* () {
+        const repoDir = yield* featureRepo();
+        let generated = false;
+        const { manager, providerCalls } = yield* makeManager({
+          providerScenario: { prListSequence: [[], []] },
+          textGeneration: {
+            generatePrContent: () => {
+              generated = true;
+              return Effect.succeed({ title: "Generated", body: "Generated body" });
+            },
+          },
+        });
+
+        const result = yield* runStackedAction(manager, {
+          cwd: repoDir,
+          action: "create_pr",
+          prDraft: true,
+        });
+
+        expect(result.pr).toMatchObject({ status: "created", title: "Generated" });
+        expect(generated).toBe(true);
+        expect(createdDrafts(providerCalls)).toEqual([true]);
+      }),
+    );
+  });
 
   describe("createPullRequest and the repository's push hooks", () => {
     /** A feature branch with one unpushed commit, and hooks kept in the checkout as husky does. */

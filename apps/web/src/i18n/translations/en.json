@@ -1,4 +1,15 @@
 {
+  "6a472d66e4ba4d73": "Review and confirm your commit. The message below is generated for you. Edit it before committing.",
+  "5399981677a60d54": "Generating commit message...",
+  "490656921a4912d8": "Generating pull request title...",
+  "a2d1b0d13cd56629": "Generating description...",
+  "f1b20923096a555b": "Regenerate",
+  "57400923ab346c87": "Review and confirm your pull request. The title and description are generated for you. Edit them before creating it.",
+  "e84c95274b07f7a5": "Head branch",
+  "e4e14a69f7c9d950": "Create as draft",
+  "3ac8ed47fe50bd34": "Title",
+  "8ea19467b66d46c5": "Base branch",
+  "e662d790ad548a72": "Open this pull request as a draft instead of ready for review.",
   "58340a699c9ec941": "Side chat",
   "80b5e637e4e2b99b": "Comments must be anchored to a line within the diff.",
   "ee478f4526b4ca8f": "Thread",
@@ -7081,7 +7092,6 @@
     " is not authenticated. Open Settings -> Source control & issues for setup guidance."
   ],
   "3166aac59e03e6b1": "Commit changes",
-  "0d2abe793e7a4c71": "Review and confirm your commit. Leave the message blank to auto-generate one.",
   "c1899370994a56c8": "Provider",
   "5278f972c1aa05e9": "Repository",
   "138b1600461284c3": "Summary",

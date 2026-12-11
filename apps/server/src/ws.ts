@@ -4239,6 +4239,10 @@ export const layerWsRpc = (
               }),
             ),
           ),
+        [WS_METHODS.gitGenerateCommitMessagePreview]: (input) =>
+          gitWorkflow.previewCommitMessage(input),
+        [WS_METHODS.gitGeneratePullRequestPreview]: (input) =>
+          gitWorkflow.previewPullRequest(input),
         [WS_METHODS.gitResolvePullRequest]: (input) => gitWorkflow.resolvePullRequest(input),
         [WS_METHODS.gitPreparePullRequestThread]: (input) =>
           (input.mode === "local"

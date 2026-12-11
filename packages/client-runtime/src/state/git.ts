@@ -15,6 +15,18 @@ export function createGitEnvironmentAtoms<R, E>(
       label: "environment-data:git:resolve-pull-request",
       tag: WS_METHODS.gitResolvePullRequest,
     }),
+    generateCommitMessagePreview: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:git:generate-commit-message-preview",
+      tag: WS_METHODS.gitGenerateCommitMessagePreview,
+      scheduler: vcsCommandScheduler,
+      concurrency: vcsCommandConcurrency,
+    }),
+    generatePullRequestPreview: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:git:generate-pull-request-preview",
+      tag: WS_METHODS.gitGeneratePullRequestPreview,
+      scheduler: vcsCommandScheduler,
+      concurrency: vcsCommandConcurrency,
+    }),
     preparePullRequestThread: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:git:prepare-pull-request-thread",
       tag: WS_METHODS.gitPreparePullRequestThread,

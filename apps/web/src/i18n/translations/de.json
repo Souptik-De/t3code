@@ -1,4 +1,15 @@
 {
+  "6a472d66e4ba4d73": "Überprüfe und bestätige deinen Commit. Die Nachricht unten wurde für dich generiert. Bearbeite sie vor dem Commit.",
+  "5399981677a60d54": "Commit-Nachricht wird generiert...",
+  "490656921a4912d8": "Titel des Pull Requests wird generiert...",
+  "a2d1b0d13cd56629": "Beschreibung wird generiert...",
+  "f1b20923096a555b": "Neu generieren",
+  "57400923ab346c87": "Überprüfe und bestätige deinen Pull Request. Titel und Beschreibung wurden für dich generiert. Bearbeite sie vor dem Erstellen.",
+  "e84c95274b07f7a5": "Head-Branch",
+  "e4e14a69f7c9d950": "Als Entwurf erstellen",
+  "3ac8ed47fe50bd34": "Titel",
+  "8ea19467b66d46c5": "Basis-Branch",
+  "e662d790ad548a72": "Öffnet diesen Pull Request als Entwurf statt zur Überprüfung bereit.",
   "58340a699c9ec941": "Nebenchat",
   "80b5e637e4e2b99b": "Kommentare müssen an einer Zeile innerhalb des Diffs verankert sein.",
   "ee478f4526b4ca8f": "Thread",
@@ -7286,7 +7297,6 @@
     " ist nicht authentifiziert. Öffne Einstellungen -> Versionskontrolle & Issues für eine Einrichtungsanleitung."
   ],
   "3166aac59e03e6b1": "Änderungen committen",
-  "0d2abe793e7a4c71": "Prüfe und bestätige deinen Commit. Lass die Nachricht leer, um eine automatisch zu erzeugen.",
   "c1899370994a56c8": "Anbieter",
   "5278f972c1aa05e9": "Repository",
   "138b1600461284c3": "Zusammenfassung",

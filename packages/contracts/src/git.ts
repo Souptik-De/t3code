@@ -139,6 +139,12 @@ export const GitRunStackedActionInput = Schema.Struct({
   cwd: NonBlankString,
   action: GitStackedAction,
   commitMessage: Schema.optional(TrimmedNonEmptyStringSchema.check(Schema.isMaxLength(10_000))),
+  /** User-reviewed pull request title; when present the server does not generate one. */
+  prTitle: Schema.optional(TrimmedNonEmptyStringSchema.check(Schema.isMaxLength(1_000))),
+  /** User-reviewed pull request body; sent with `prTitle` when the caller supplies reviewed content. */
+  prBody: Schema.optional(Schema.String.check(Schema.isMaxLength(65_536))),
+  /** Opens the pull request as a draft instead of ready for review. */
+  prDraft: Schema.optional(Schema.Boolean),
   featureBranch: Schema.optional(Schema.Boolean),
   /** The branch the user confirmed; the action fails if the checkout has moved off it. */
   expectedBranch: Schema.optional(GitRefName),
@@ -147,6 +153,39 @@ export const GitRunStackedActionInput = Schema.Struct({
   projectId: Schema.optional(ProjectId),
 });
 export type GitRunStackedActionInput = typeof GitRunStackedActionInput.Type;
+
+/** Generates a commit message for review without committing anything. */
+export const GitGenerateCommitMessagePreviewInput = Schema.Struct({
+  cwd: NonBlankString,
+  filePaths: Schema.optional(Schema.Array(GitFilePath).check(Schema.isMinLength(1))),
+  threadId: Schema.optional(ThreadId),
+  projectId: Schema.optional(ProjectId),
+});
+export type GitGenerateCommitMessagePreviewInput = typeof GitGenerateCommitMessagePreviewInput.Type;
+
+export const GitGenerateCommitMessagePreviewResult = Schema.Struct({
+  subject: TrimmedNonEmptyStringSchema,
+  body: Schema.String,
+  commitMessage: TrimmedNonEmptyStringSchema,
+});
+export type GitGenerateCommitMessagePreviewResult =
+  typeof GitGenerateCommitMessagePreviewResult.Type;
+
+/** Generates pull request content for review without pushing or opening a request. */
+export const GitGeneratePullRequestPreviewInput = Schema.Struct({
+  cwd: NonBlankString,
+  threadId: Schema.optional(ThreadId),
+  projectId: Schema.optional(ProjectId),
+});
+export type GitGeneratePullRequestPreviewInput = typeof GitGeneratePullRequestPreviewInput.Type;
+
+export const GitGeneratePullRequestPreviewResult = Schema.Struct({
+  title: TrimmedNonEmptyStringSchema,
+  body: Schema.String,
+  baseBranch: GitRefName,
+  headBranch: GitRefName,
+});
+export type GitGeneratePullRequestPreviewResult = typeof GitGeneratePullRequestPreviewResult.Type;
 
 export const VcsListRefsInput = Schema.Struct({
   cwd: NonBlankString,

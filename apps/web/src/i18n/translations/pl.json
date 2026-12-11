@@ -1,4 +1,15 @@
 {
+  "6a472d66e4ba4d73": "Sprawdź i zatwierdź swój commit. Poniższa wiadomość została wygenerowana dla Ciebie. Edytuj ją przed zatwierdzeniem.",
+  "5399981677a60d54": "Generowanie wiadomości commita...",
+  "490656921a4912d8": "Generowanie tytułu pull requesta...",
+  "a2d1b0d13cd56629": "Generowanie opisu...",
+  "f1b20923096a555b": "Wygeneruj ponownie",
+  "57400923ab346c87": "Sprawdź i zatwierdź swój pull request. Tytuł i opis zostały wygenerowane dla Ciebie. Edytuj je przed utworzeniem.",
+  "e84c95274b07f7a5": "Gałąź head",
+  "e4e14a69f7c9d950": "Utwórz jako szkic",
+  "3ac8ed47fe50bd34": "Tytuł",
+  "8ea19467b66d46c5": "Gałąź bazowa",
+  "e662d790ad548a72": "Otwiera ten pull request jako szkic zamiast gotowy do recenzji.",
   "58340a699c9ec941": "Czat boczny",
   "80b5e637e4e2b99b": "Komentarze muszą być przypisane do wiersza w diffie.",
   "ee478f4526b4ca8f": "Wątek",
@@ -7964,7 +7975,6 @@
     " nie jest uwierzytelniony. Otwórz Ustawienia -> Kontrola wersji i zgłoszenia, aby uzyskać wskazówki konfiguracji."
   ],
   "3166aac59e03e6b1": "Zcommituj zmiany",
-  "0d2abe793e7a4c71": "Przejrzyj i potwierdź swój commit. Zostaw komunikat pusty, aby wygenerować go automatycznie.",
   "c1899370994a56c8": "Dostawca",
   "5278f972c1aa05e9": "Repozytorium",
   "138b1600461284c3": "Podsumowanie",

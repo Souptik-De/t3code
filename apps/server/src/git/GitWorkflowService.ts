@@ -24,6 +24,10 @@ import {
   type GitResolvePullRequestResult,
   type GitRunStackedActionInput,
   type GitRunStackedActionResult,
+  type GitGenerateCommitMessagePreviewInput,
+  type GitGenerateCommitMessagePreviewResult,
+  type GitGeneratePullRequestPreviewInput,
+  type GitGeneratePullRequestPreviewResult,
   type VcsStatusInput,
   type VcsStatusLocalResult,
   type VcsStatusRemoteResult,
@@ -89,6 +93,12 @@ export class GitWorkflowService extends Context.Service<
       input: GitRunStackedActionInput,
       options?: GitManager.GitRunStackedActionOptions,
     ) => Effect.Effect<GitRunStackedActionResult, GitManagerServiceError>;
+    readonly previewCommitMessage: (
+      input: GitGenerateCommitMessagePreviewInput,
+    ) => Effect.Effect<GitGenerateCommitMessagePreviewResult, GitManagerServiceError>;
+    readonly previewPullRequest: (
+      input: GitGeneratePullRequestPreviewInput,
+    ) => Effect.Effect<GitGeneratePullRequestPreviewResult, GitManagerServiceError>;
     readonly resolvePullRequest: (
       input: GitPullRequestRefInput,
     ) => Effect.Effect<GitResolvePullRequestResult, GitManagerServiceError>;
@@ -486,6 +496,20 @@ export const make = Effect.gen(function* () {
             handle.repository.rootPath,
             gitManager.runStackedAction(input, options),
           ),
+        ),
+      );
+    }),
+    previewCommitMessage: Effect.fn("GitWorkflowService.previewCommitMessage")(function (input) {
+      return ensureGit("GitWorkflowService.previewCommitMessage", input.cwd).pipe(
+        Effect.flatMap((handle) =>
+          withCheckoutLease(handle.repository.rootPath, gitManager.previewCommitMessage(input)),
+        ),
+      );
+    }),
+    previewPullRequest: Effect.fn("GitWorkflowService.previewPullRequest")(function (input) {
+      return ensureGit("GitWorkflowService.previewPullRequest", input.cwd).pipe(
+        Effect.flatMap((handle) =>
+          withCheckoutLease(handle.repository.rootPath, gitManager.previewPullRequest(input)),
         ),
       );
     }),
