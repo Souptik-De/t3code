@@ -88,6 +88,13 @@ import { Input } from "~/components/ui/input";
 import { Menu, MenuItem, MenuItemLabel, MenuPopup, MenuTrigger } from "~/components/ui/menu";
 import { Popover, PopoverPopup, PopoverTrigger } from "~/components/ui/popover";
 import { ScrollArea } from "~/components/ui/scroll-area";
+import {
+  Sheet,
+  SheetDescription,
+  SheetHeader,
+  SheetPopup,
+  SheetTitle,
+} from "~/components/ui/sheet";
 import { Textarea } from "~/components/ui/textarea";
 import { stackedThreadToast, toastManager } from "~/components/ui/toast";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "~/components/ui/tooltip";
@@ -142,6 +149,8 @@ import { sourceControlClients } from "@t3tools/client-runtime/source-control-cli
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import { formatDiffCount } from "@t3tools/client-runtime/diff-count";
 import { ChangeBreakdownGrid } from "./pullRequest/ChangeBreakdownGrid";
+import { PullRequestMarkdown } from "./pullRequest/PullRequestMarkdown";
+import { PullRequestMarkdownTextarea } from "./pullRequest/PullRequestMarkdownTextarea";
 import { useOpenLink } from "~/browser/useOpenLink";
 
 /** The folder a Git actions control acts on: a thread's own folder or a tracked repository. */
@@ -1060,6 +1069,7 @@ function CheckoutGitActionsControl({
   const [prDialogTitle, setPrDialogTitle] = useState("");
   const [prDialogBody, setPrDialogBody] = useState("");
   const [prDraft, setPrDraft] = useState(false);
+  const [prBodyMode, setPrBodyMode] = useState<"write" | "preview">("preview");
   const [prPreviewState, setPrPreviewState] = useState<"idle" | "loading" | "ready" | "failed">(
     "idle",
   );
@@ -1283,6 +1293,7 @@ function CheckoutGitActionsControl({
     setPrDialogTitle("");
     setPrDialogBody("");
     setPrDraft(false);
+    setPrBodyMode("preview");
     setPrPreviewInfo(null);
     setPrPreviewState("idle");
     setPrPreviewError(null);
@@ -2335,15 +2346,15 @@ function CheckoutGitActionsControl({
         </DialogPopup>
       </Dialog>
 
-      <Dialog
+      <Sheet
         open={isPrDialogOpen}
         onOpenChange={(open) => {
           if (!open) setIsPrDialogOpen(false);
         }}
       >
-        <DialogPopup>
-          <DialogHeader>
-            <DialogTitle>
+        <SheetPopup className="sm:max-w-[min(760px,94vw)]">
+          <SheetHeader>
+            <SheetTitle>
               {gt`Create ${select(
                 { term: changeRequestTermKind(changeRequestTerminology) },
                 {
@@ -2352,16 +2363,16 @@ function CheckoutGitActionsControl({
                   other: "PR",
                 },
               )}`}
-            </DialogTitle>
-            <DialogDescription>
+            </SheetTitle>
+            <SheetDescription>
               <T>
                 Review and confirm your pull request. The title and description are generated for
                 you. Edit them before creating it.
               </T>
-            </DialogDescription>
-          </DialogHeader>
-          <DialogPanel>
-            <div className="space-y-3">
+            </SheetDescription>
+          </SheetHeader>
+          <ScrollArea className="min-h-0 flex-1">
+            <div className="space-y-4 px-6 pb-6">
               {prPreviewInfo !== null ? (
                 <div className="grid grid-cols-[auto_1fr] items-center gap-x-2 gap-y-1 rounded-xl bg-zinc-25 p-3 text-sm ring-1 ring-black/5 dark:bg-white/[0.035] dark:ring-white/5">
                   <span className="text-muted-foreground">
@@ -2387,19 +2398,65 @@ function CheckoutGitActionsControl({
                   size="sm"
                 />
               </div>
-              <div className="space-y-1">
-                <p className="text-sm font-medium">
-                  <T>Description</T>
-                </p>
-                <Textarea
-                  value={prDialogBody}
-                  onChange={(event) => setPrDialogBody(event.target.value)}
-                  placeholder={
-                    prPreviewState === "loading" ? gt`Generating description...` : undefined
-                  }
-                  rows={8}
-                  size="sm"
-                />
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <p className="text-sm font-medium">
+                    <T>Description</T>
+                  </p>
+                  <ToggleGroup
+                    aria-label={gt`Markdown editor mode`}
+                    variant="segmented"
+                    value={[prBodyMode]}
+                    disabled={prPreviewState === "loading"}
+                    onValueChange={(next) => {
+                      const mode = next[0];
+                      if (mode === "write" || mode === "preview") setPrBodyMode(mode);
+                    }}
+                  >
+                    <Toggle value="write">
+                      <T context="verb, markdown editor mode">Write</T>
+                    </Toggle>
+                    <Toggle value="preview">
+                      <T context="markdown editor mode">Preview</T>
+                    </Toggle>
+                  </ToggleGroup>
+                </div>
+                {prBodyMode === "preview" ? (
+                  <div className="rounded-lg border border-border/60 px-4 py-3">
+                    {prPreviewState === "loading" ? (
+                      <p className="flex items-center gap-2 text-sm text-muted-foreground">
+                        <Spinner size="sm" aria-hidden />
+                        {gt`Generating description...`}
+                      </p>
+                    ) : activeEnvironmentId !== null ? (
+                      <PullRequestMarkdown
+                        text={
+                          prDialogBody.trim().length > 0
+                            ? prDialogBody
+                            : gt`_No description provided._`
+                        }
+                        cwd={gitCwd}
+                        environmentId={activeEnvironmentId}
+                        threadRef={activeThreadRef}
+                      />
+                    ) : (
+                      <p className="whitespace-pre-wrap text-sm">{prDialogBody}</p>
+                    )}
+                  </div>
+                ) : (
+                  <PullRequestMarkdownTextarea
+                    autoFocus
+                    disabled={prPreviewState === "loading"}
+                    completionScope={null}
+                    value={prDialogBody}
+                    rows={16}
+                    placeholder={
+                      prPreviewState === "loading" ? gt`Generating description...` : undefined
+                    }
+                    aria-label={gt`Description`}
+                    onValueChange={(next) => setPrDialogBody(next)}
+                  />
+                )}
               </div>
               {prPreviewError !== null ? (
                 <div
@@ -2428,8 +2485,8 @@ function CheckoutGitActionsControl({
                 </span>
               </label>
             </div>
-          </DialogPanel>
-          <DialogFooter variant="bare">
+          </ScrollArea>
+          <div className="flex items-center justify-end gap-2 border-t px-4 py-4">
             <Button
               variant="outline"
               size="sm"
@@ -2467,9 +2524,9 @@ function CheckoutGitActionsControl({
                 },
               )}`}
             </Button>
-          </DialogFooter>
-        </DialogPopup>
-      </Dialog>
+          </div>
+        </SheetPopup>
+      </Sheet>
 
       {/* Its discovery query should stop when the Git actions row that opens it is hidden. */}
       {showActions ? (
