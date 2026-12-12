@@ -50,7 +50,7 @@ export interface ViewTransform {
   readonly panY: number;
 }
 
-export const PART_SIZE: Readonly<Record<string, { readonly w: number; readonly h: number }>> = {
+const PART_SIZE: Readonly<Record<string, { readonly w: number; readonly h: number }>> = {
   "wokwi-arduino-uno": { w: 274, h: 202 },
   "wokwi-arduino-nano": { w: 170, h: 67 },
   "wokwi-arduino-mega": { w: 388, h: 192 },
@@ -80,7 +80,7 @@ export const WIRE_COLOR_CHOICES = [
   "#ff4081",
 ] as const;
 
-export const WIRE_COLOR_MAP: Readonly<Record<string, string>> = {
+const WIRE_COLOR_MAP: Readonly<Record<string, string>> = {
   red: "#ff4444",
   black: "#9aa4b2",
   green: "#44ff88",
