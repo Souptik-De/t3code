@@ -69,6 +69,7 @@ import {
 import { foldSearchQuery, rankMessageMatches } from "@t3tools/shared/paletteSearch";
 import { msg } from "gt-i18n";
 import {
+  Fragment,
   useCallback,
   useLayoutEffect,
   useMemo,
@@ -149,11 +150,13 @@ import {
   useHardwareKeyboardCommand,
 } from "../keyboard/hardwareKeyboardCommands.ts";
 import { PendingTaskRow } from "./PendingTaskRow.tsx";
+import { useScreenSize } from "../thread/embedWidth.ts";
 import {
   HomeEmptyState,
   ListEmptyCard,
   ProjectFolderHeader,
   ProjectFolderMoreRow,
+  SHELF_MIN_HEIGHT,
   ShelfHeader,
   ShowMoreRow,
 } from "./ThreadListParts.tsx";
@@ -181,7 +184,7 @@ const NO_HARDWARE_COMMANDS: ReadonlyArray<HardwareKeyboardCommand> = [];
 
 // Card and slim rows are different view trees; separate cell types let UIKit reuse a cell that
 // already holds the right one, so React updates it instead of rebuilding it mid-scroll.
-type Rows = {
+type ChatRows = {
   chips: { readonly groups: ReadonlyArray<FilterGroup | ChipButton> };
   thread: ThreadRowData;
   threadFolder: ThreadRowData;
@@ -224,13 +227,21 @@ type Rows = {
   empty: { readonly title: string; readonly detail: string };
 };
 
+type Rows = ChatRows & {
+  shortList: {
+    readonly items: readonly ListItem<ChatRows>[];
+    readonly minHeight: number;
+    readonly firstShelf: number;
+  };
+};
+
 const SHELF_PREFERENCE = {
   working: "threadListWorkingShelfExpanded",
   snoozed: "threadListSnoozedShelfExpanded",
   settled: "threadListSettledShelfExpanded",
 } as const;
 
-const renderers: ListRenderers<Rows> = {
+const chatRenderers: ListRenderers<ChatRows> = {
   chips: ({ item }) => <MenuChips groups={item.data.groups} inset={20} />,
   thread: ({ item }) => <ThreadListRow {...item.data} />,
   threadFolder: ({ item }) => <ThreadListRow {...item.data} />,
@@ -269,10 +280,32 @@ const renderers: ListRenderers<Rows> = {
   empty: ({ item }) => <ListEmptyCard title={item.data.title} detail={item.data.detail} />,
 };
 
+function renderChatRow<K extends keyof ChatRows>(item: ListItem<ChatRows, K>, index: number) {
+  return chatRenderers[item.type]({ item, index });
+}
+
+const renderers: ListRenderers<Rows> = {
+  ...chatRenderers,
+  shortList: ({ item: { data } }) => (
+    <View layout={{ minHeight: data.minHeight }}>
+      {data.items.map((row, index) => (
+        <Fragment key={row.key}>
+          {index === data.firstShelf ? <View layout={{ flexGrow: 1 }} /> : null}
+          {renderChatRow(row, index)}
+        </Fragment>
+      ))}
+    </View>
+  ),
+};
+
 const sameThreadRow = (left: { data: ThreadRowData }, right: { data: ThreadRowData }) =>
   threadRowsEqual(left.data, right.data);
 
 const rowContent: NonNullable<ListDataSourceConfig<Rows>["isContentEqualByType"]> = {
+  shortList: ({ data: left }, { data: right }) =>
+    left.minHeight === right.minHeight &&
+    left.items.length === right.items.length &&
+    left.items.every((row, index) => sameListItem(row, right.items[index]!)),
   chips: (left, right) => left.key === right.key,
   thread: sameThreadRow,
   threadFolder: sameThreadRow,
@@ -450,7 +483,8 @@ function ChatsContent() {
   const focused = useIsFocused();
   const theme = useTheme();
   const m = useMessages();
-  const insets = useSafeArea("left", "right", "bottom");
+  const insets = useSafeArea("left", "right", "top", "bottom");
+  const { height } = useScreenSize();
   const stackNavigation = useNavigation<StackNavigationProp<DetailRoutes>>();
   const splitRole = useSplitRole();
   const splitExpanded = useIsSplitExpanded();
@@ -1143,6 +1177,8 @@ function ChatsContent() {
     noticeClearance,
     Platform.OS === "android" ? insets.bottom + 88 : 16,
   );
+  const listHeight =
+    height - listBottomPadding - (Platform.OS === "ios" ? insets.top + insets.bottom : 0);
   const chatsList = useMemo(
     () => (
       <List
@@ -1202,7 +1238,7 @@ function ChatsContent() {
             },
           ]
         : [];
-    const listRows: ListItem<Rows>[] = [];
+    const listRows: ListItem<ChatRows>[] = [];
     let includesThread = false;
     for (const entry of items) {
       if (entry.type === "v2-thread") {
@@ -1303,7 +1339,23 @@ function ChatsContent() {
         data: { hiddenCount: hiddenSettledCount, onPress: showMoreSettled, sidebarPane: inSidebar },
       });
     }
-    const next = [...chips, ...listRows];
+    // Native cells size independently. Share a flex layout only while the rows could fit
+    // in one viewport, using the shortest row as a lower bound to keep long lists recycled.
+    const entries = [...chips, ...listRows];
+    const firstShelf =
+      listRows.length * SHELF_MIN_HEIGHT < listHeight
+        ? entries.findIndex((entry) => entry.type === "shelf")
+        : -1;
+    const next: ListItem<Rows>[] =
+      firstShelf < 0
+        ? entries
+        : [
+            {
+              type: "shortList",
+              key: "short-list",
+              data: { items: entries, minHeight: listHeight, firstShelf },
+            },
+          ];
     // Retained row versions still incur a native snapshot apply when the source publishes.
     const changed =
       rows.itemCount !== next.length ||
@@ -1331,6 +1383,7 @@ function ChatsContent() {
     environmentCount,
     rowChipsKey,
     rowChips,
+    listHeight,
     recalledQuery,
     items,
     contextFor,
