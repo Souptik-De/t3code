@@ -872,7 +872,7 @@ it.effect(
           input: {},
         });
 
-        expect(headlessTab.profileWarning).toContain("no T3 Code window");
+        expect(headlessTab.profileWarning).toContain("no s3 window");
         expect(desktopTab.profileWarning).toBeUndefined();
 
         const events = yield* (yield* Manager.PreviewManager).subscribeEvents;
@@ -885,7 +885,7 @@ it.effect(
           operation: "status",
           input: {},
         });
-        expect(popup.profileWarning).toContain("no T3 Code window");
+        expect(popup.profileWarning).toContain("no s3 window");
       }),
     ).pipe(Effect.provide(layer)),
 );
