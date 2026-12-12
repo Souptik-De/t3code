@@ -4,12 +4,20 @@
   </a>
 </p>
 
-<h1 align="center">T3 Code</h1>
+<h1 align="center">T3 Code (unofficial personal fork)</h1>
 
 <p align="center">The open-source control plane for coding agents.</p>
 
+> [!IMPORTANT]
+> **This is a personal fork, not the official T3 Code repository.** It is maintained by
+> [@Souptik-De](https://github.com/Souptik-De) and is **not affiliated with, endorsed by, or
+> supported by T3 Tools, Inc.** The official project lives at
+> [pingdotgg/t3code](https://github.com/pingdotgg/t3code) and [t3.codes](https://t3.codes) -
+> use those for the official app, downloads, docs, and support. See [This fork](#this-fork) for
+> what this repository changes and how to get it.
+
 <p align="center">
-  <a href="https://t3.codes/download"><strong>Download</strong></a> ·
+  <a href="https://t3.codes/download"><strong>Official download</strong></a> ·
   <a href="https://apps.apple.com/us/app/t3-code-remote-claude-more/id6787819824">iOS</a> ·
   <a href="https://play.google.com/store/apps/details?id=com.t3tools.t3code">Android</a> ·
   <a href="https://app.t3.codes">Web</a> ·
@@ -27,6 +35,41 @@ T3 Code runs the coding agents on your machine and gives them one fast interface
 
 It works with Claude Code, Codex, OpenCode, Grok Build, Antigravity, Kiro, Pi, Muse Code, fx, and any [ACP](./docs/user/providers-acp.md) agent. If an agent is set up on your computer, T3 Code can control it.
 
+## This fork
+
+This is my personal fork of [T3 Code](https://github.com/pingdotgg/t3code), an open-source project by T3 Tools, Inc. I keep it to experiment with features I want locally. It is not a product, comes with no support, and is not affiliated with the upstream team. All original work is theirs; see the upstream repository for the official project.
+
+### What it changes
+
+Work in progress on branches:
+
+- [`feat/git-action-staging-previews`](https://github.com/Souptik-De/t3code/tree/feat/git-action-staging-previews): staged git actions. The AI-generated commit message is shown and can be edited before anything is committed, and opening a pull request first shows a docked side panel with the generated title and a rendered markdown preview (editable, with a choose-yourself draft option) before it is submitted.
+- `feat/firmwareforge-right-panel`: a right-panel surface for FirmwareForge project features.
+
+The fork tracks upstream [`main`](https://github.com/pingdotgg/t3code); changes live on their own branches.
+
+### Getting this fork
+
+Packaged releases of this fork are not published yet, so the official installers do **not** include its changes.
+
+1. **Run from source** (recommended while the fork is in flux):
+   ```powershell
+   git clone https://github.com/Souptik-De/t3code.git
+   cd t3code
+   git switch feat/git-action-staging-previews
+   vp i
+   vp run dev
+   ```
+   Install [Vite+](https://viteplus.dev/guide/) first; the [development runbook](./docs/operations/00_development.md#first-checkout) covers the rest.
+2. **Build a Windows installer yourself** from a fork branch:
+   ```powershell
+   node scripts/build-desktop-artifact.ts --platform win --target nsis --wsl-runtime=<path-to-t3-<version>-linux-x64.tar.gz>
+   ```
+   See [Windows installer prerequisites](./docs/operations/00_development.md#windows-installer-prerequisites) and the [release runbook](./docs/operations/03_release.md).
+3. **Published builds**, if any are ever added, will appear under this fork's [Releases](https://github.com/Souptik-De/t3code/releases).
+
+For the official app instead, use the links in [Install](#install) below.
+
 ## What you get
 
 - **Your subscriptions.** T3 Code does not resell tokens. It drives the agents you are already signed in to.
@@ -38,6 +81,8 @@ It works with Claude Code, Codex, OpenCode, Grok Build, Antigravity, Kiro, Pi, M
 - **Open.** Source code is MIT licensed. If you don't like something, fork it under your own branding (see [Trademarks and forks](#trademarks-and-forks)).
 
 ## Install
+
+> These instructions install the **official** T3 Code. They do not include this fork's changes - see [Getting this fork](#getting-this-fork) for those.
 
 ### Desktop app
 
@@ -108,6 +153,8 @@ We have limited review capacity. Small, focused fixes are the most likely to be 
 ## License
 
 The source code in this repository is licensed under the [MIT License](./LICENSE).
+
+This fork's changes are by [@Souptik-De](https://github.com/Souptik-De); the original T3 Code source and documentation are the work of T3 Tools, Inc. and its contributors.
 
 ## Trademarks and forks
 
