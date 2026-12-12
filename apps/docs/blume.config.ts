@@ -30,9 +30,8 @@ function sidebarFromReadme() {
 }
 
 export default defineConfig({
-  title: "T3 Code Docs",
-  description:
-    "How to install, use, and run T3 Code, the open-source control plane for coding agents.",
+  title: "s3 Docs",
+  description: "How to install, use, and run s3, the open-source control plane for coding agents.",
   logo: { image: "/logo.svg", text: "Code", href: "https://t3.codes" },
   github: { owner: "pingdotgg", repo: "t3code", dir: "apps/docs" },
   theme: { mode: "dark", toggle: false },

@@ -294,7 +294,7 @@ const make = Effect.gen(function* () {
     );
     if (runtime === undefined) return yield* stopped(input.server);
     if (runtime.mcpSignIn === undefined) {
-      return yield* fail(input.server, "This agent can't sign MCP servers in from T3 Code.");
+      return yield* fail(input.server, "This agent can't sign MCP servers in from s3.");
     }
     return { providerThread, mcpSignIn: runtime.mcpSignIn };
   });
@@ -582,7 +582,7 @@ const make = Effect.gen(function* () {
       return yield* fail(name, "Turn on Labs → MCP gateway to sign servers in here.");
     }
     if (unavailable !== undefined || Option.isNone(oauth)) {
-      return yield* fail(name, `T3 Code can't sign ${name} in for the gateway.`);
+      return yield* fail(name, `s3 can't sign ${name} in for the gateway.`);
     }
     return { server, oauth: oauth.value };
   });
@@ -760,10 +760,7 @@ const make = Effect.gen(function* () {
         yield* oauth.value.signOut(previous).pipe(
           Effect.tapError((error) => signOutFailed(input.name, "after-save", error)),
           Effect.mapError((error) =>
-            fail(
-              input.name,
-              `Saved, but T3 Code couldn't sign out of the old address: ${error.detail}`,
-            ),
+            fail(input.name, `Saved, but s3 couldn't sign out of the old address: ${error.detail}`),
           ),
         );
       }
