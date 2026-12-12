@@ -4,12 +4,12 @@
   </a>
 </p>
 
-<h1 align="center">T3 Code (unofficial personal fork)</h1>
+<h1 align="center">s3</h1>
 
 <p align="center">The open-source control plane for coding agents.</p>
 
 > [!IMPORTANT]
-> **This is a personal fork, not the official T3 Code repository.** It is maintained by
+> **s3 is a personal fork, not the official T3 Code repository.** It is maintained by
 > [@Souptik-De](https://github.com/Souptik-De) and is **not affiliated with, endorsed by, or
 > supported by T3 Tools, Inc.** The official project lives at
 > [pingdotgg/t3code](https://github.com/pingdotgg/t3code) and [t3.codes](https://t3.codes) -
