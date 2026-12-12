@@ -88,13 +88,9 @@ import { Input } from "~/components/ui/input";
 import { Menu, MenuItem, MenuItemLabel, MenuPopup, MenuTrigger } from "~/components/ui/menu";
 import { Popover, PopoverPopup, PopoverTrigger } from "~/components/ui/popover";
 import { ScrollArea } from "~/components/ui/scroll-area";
-import {
-  Sheet,
-  SheetDescription,
-  SheetHeader,
-  SheetPopup,
-  SheetTitle,
-} from "~/components/ui/sheet";
+import { Sheet, SheetPopup } from "~/components/ui/sheet";
+import { GitPullRequestPreviewPanel } from "./GitPullRequestPreviewPanel";
+import { useRightPanelStore } from "~/rightPanelStore";
 import { Textarea } from "~/components/ui/textarea";
 import { stackedThreadToast, toastManager } from "~/components/ui/toast";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "~/components/ui/tooltip";
@@ -102,7 +98,6 @@ import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
 import { useOpenInPreferredEditor } from "~/editorPreferences";
 import {
   useGitCommitMessagePreview,
-  useGitPullRequestPreview,
   useGitStackedAction,
   useSourceControlActionRunning,
   useSourceControlPublishRepositoryAction,
@@ -149,8 +144,6 @@ import { sourceControlClients } from "@t3tools/client-runtime/source-control-cli
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import { formatDiffCount } from "@t3tools/client-runtime/diff-count";
 import { ChangeBreakdownGrid } from "./pullRequest/ChangeBreakdownGrid";
-import { PullRequestMarkdown } from "./pullRequest/PullRequestMarkdown";
-import { PullRequestMarkdownTextarea } from "./pullRequest/PullRequestMarkdownTextarea";
 import { useOpenLink } from "~/browser/useOpenLink";
 
 /** The folder a Git actions control acts on: a thread's own folder or a tracked repository. */
@@ -1066,26 +1059,12 @@ function CheckoutGitActionsControl({
   const commitPreviewKeyRef = useRef<string | null>(null);
   const commitPreviewRequestRef = useRef(0);
   const [isPrDialogOpen, setIsPrDialogOpen] = useState(false);
-  const [prDialogTitle, setPrDialogTitle] = useState("");
-  const [prDialogBody, setPrDialogBody] = useState("");
-  const [prDraft, setPrDraft] = useState(false);
-  const [prBodyMode, setPrBodyMode] = useState<"write" | "preview">("preview");
-  const [prPreviewState, setPrPreviewState] = useState<"idle" | "loading" | "ready" | "failed">(
-    "idle",
-  );
-  const [prPreviewError, setPrPreviewError] = useState<string | null>(null);
-  const [prPreviewInfo, setPrPreviewInfo] = useState<{
-    readonly baseBranch: string;
-    readonly headBranch: string;
-  } | null>(null);
-  const prPreviewRequestRef = useRef(0);
   const [isPublishDialogOpen, setIsPublishDialogOpen] = useState(false);
   const [inlineSuccess, setInlineSuccess] = useState<InlineGitActionSuccess | null>(null);
   const [pendingDefaultBranchAction, setPendingDefaultBranchAction] =
     useState<PendingDefaultBranchAction | null>(null);
   const sourceControlScope = { environmentId: activeEnvironmentId, cwd: gitCwd };
   const commitMessagePreview = useGitCommitMessagePreview(sourceControlScope);
-  const pullRequestPreview = useGitPullRequestPreview(sourceControlScope);
   const vcsActionState = useAtomValue(vcsActionManager.stateAtom(sourceControlScope));
   const inlineSuccessExpired = useDeadlinePassed(inlineSuccess?.expiresAtMs ?? null);
   const visibleInlineSuccess = inlineSuccessExpired ? null : inlineSuccess;
@@ -1253,50 +1232,17 @@ function CheckoutGitActionsControl({
     void generateCommitPreviewOnOpen(selectedFilePathsKey);
   }, [isCommitDialogOpen, hasCurrentCommitFiles, noneSelected, selectedFilePathsKey]);
 
-  const generatePrPreview = async () => {
-    const requestId = ++prPreviewRequestRef.current;
-    setPrPreviewState("loading");
-    setPrPreviewError(null);
-    const result = await pullRequestPreview.run({
-      ...(owner?.threadId ? { threadId: owner.threadId } : {}),
-      ...(owner?.projectId ? { projectId: owner.projectId } : {}),
-    });
-    if (prPreviewRequestRef.current !== requestId) return;
-    if (result._tag === "Failure") {
-      if (isAtomCommandInterrupted(result)) {
-        setPrPreviewState("idle");
-        return;
-      }
-      const error = squashAtomCommandFailure(result);
-      setPrPreviewState("failed");
-      setPrPreviewError(thrownErrorMessage(error, m) ?? gt`An error occurred.`);
+  const openPrDialog = () => {
+    if (gitCwd === null) return;
+    if (activeThreadRef !== null) {
+      // Docked beside the thread: the panel pushes the chat aside instead of overlaying it.
+      useRightPanelStore.getState().openGitPullRequestPreview(activeThreadRef, {
+        cwd: gitCwd,
+        ...(owner?.threadId ? { threadId: owner.threadId } : {}),
+        ...(owner?.projectId ? { projectId: owner.projectId } : {}),
+      });
       return;
     }
-    setPrDialogTitle(result.value.title);
-    setPrDialogBody(result.value.body);
-    setPrPreviewInfo({
-      baseBranch: result.value.baseBranch,
-      headBranch: result.value.headBranch,
-    });
-    setPrPreviewState("ready");
-  };
-
-  const generatePrPreviewOnOpen = useEffectEvent(() => generatePrPreview());
-
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keeps the generated pull request preview in step with the server text generation when the dialog opens
-  useEffect(() => {
-    // oxlint-disable-next-line react/set-state-in-effect -- starting generation marks the preview loading before awaiting the server
-    if (isPrDialogOpen) void generatePrPreviewOnOpen();
-  }, [isPrDialogOpen]);
-
-  const openPrDialog = () => {
-    setPrDialogTitle("");
-    setPrDialogBody("");
-    setPrDraft(false);
-    setPrBodyMode("preview");
-    setPrPreviewInfo(null);
-    setPrPreviewState("idle");
-    setPrPreviewError(null);
     setIsPrDialogOpen(true);
   };
 
@@ -1604,18 +1550,6 @@ function CheckoutGitActionsControl({
       // Keep a typed message for the retry unless the user already started a new one.
       setDialogCommitMessage((current) => current || commitMessage);
     }
-  };
-
-  const runPrDialogAction = async () => {
-    const title = prDialogTitle.trim();
-    if (!title || prPreviewState === "loading") return;
-    setIsPrDialogOpen(false);
-    await runGitActionWithToast({
-      action: "create_pr",
-      prTitle: title,
-      prBody: prDialogBody,
-      prDraft,
-    });
   };
 
   const runQuickAction = () => {
@@ -2352,179 +2286,17 @@ function CheckoutGitActionsControl({
           if (!open) setIsPrDialogOpen(false);
         }}
       >
-        <SheetPopup className="sm:max-w-[min(760px,94vw)]">
-          <SheetHeader>
-            <SheetTitle>
-              {gt`Create ${select(
-                { term: changeRequestTermKind(changeRequestTerminology) },
-                {
-                  mr: "MR",
-                  cr: "change request",
-                  other: "PR",
-                },
-              )}`}
-            </SheetTitle>
-            <SheetDescription>
-              <T>
-                Review and confirm your pull request. The title and description are generated for
-                you. Edit them before creating it.
-              </T>
-            </SheetDescription>
-          </SheetHeader>
-          <ScrollArea className="min-h-0 flex-1">
-            <div className="space-y-4 px-6 pb-6">
-              {prPreviewInfo !== null ? (
-                <div className="grid grid-cols-[auto_1fr] items-center gap-x-2 gap-y-1 rounded-xl bg-zinc-25 p-3 text-sm ring-1 ring-black/5 dark:bg-white/[0.035] dark:ring-white/5">
-                  <span className="text-muted-foreground">
-                    <T>Base branch</T>
-                  </span>
-                  <span className="min-w-0 truncate font-medium">{prPreviewInfo.baseBranch}</span>
-                  <span className="text-muted-foreground">
-                    <T>Head branch</T>
-                  </span>
-                  <span className="min-w-0 truncate font-medium">{prPreviewInfo.headBranch}</span>
-                </div>
-              ) : null}
-              <div className="space-y-1">
-                <p className="text-sm font-medium">
-                  <T>Title</T>
-                </p>
-                <Input
-                  value={prDialogTitle}
-                  onChange={(event) => setPrDialogTitle(event.target.value)}
-                  placeholder={
-                    prPreviewState === "loading" ? gt`Generating pull request title...` : undefined
-                  }
-                  size="sm"
-                />
-              </div>
-              <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <p className="text-sm font-medium">
-                    <T>Description</T>
-                  </p>
-                  <ToggleGroup
-                    aria-label={gt`Markdown editor mode`}
-                    variant="segmented"
-                    value={[prBodyMode]}
-                    disabled={prPreviewState === "loading"}
-                    onValueChange={(next) => {
-                      const mode = next[0];
-                      if (mode === "write" || mode === "preview") setPrBodyMode(mode);
-                    }}
-                  >
-                    <Toggle value="write">
-                      <T context="verb, markdown editor mode">Write</T>
-                    </Toggle>
-                    <Toggle value="preview">
-                      <T context="markdown editor mode">Preview</T>
-                    </Toggle>
-                  </ToggleGroup>
-                </div>
-                {prBodyMode === "preview" ? (
-                  <div className="rounded-lg border border-border/60 px-4 py-3">
-                    {prPreviewState === "loading" ? (
-                      <p className="flex items-center gap-2 text-sm text-muted-foreground">
-                        <Spinner size="sm" aria-hidden />
-                        {gt`Generating description...`}
-                      </p>
-                    ) : activeEnvironmentId !== null ? (
-                      <PullRequestMarkdown
-                        text={
-                          prDialogBody.trim().length > 0
-                            ? prDialogBody
-                            : gt`_No description provided._`
-                        }
-                        cwd={gitCwd}
-                        environmentId={activeEnvironmentId}
-                        threadRef={activeThreadRef}
-                      />
-                    ) : (
-                      <p className="whitespace-pre-wrap text-sm">{prDialogBody}</p>
-                    )}
-                  </div>
-                ) : (
-                  <PullRequestMarkdownTextarea
-                    autoFocus
-                    disabled={prPreviewState === "loading"}
-                    completionScope={null}
-                    value={prDialogBody}
-                    rows={16}
-                    placeholder={
-                      prPreviewState === "loading" ? gt`Generating description...` : undefined
-                    }
-                    aria-label={gt`Description`}
-                    onValueChange={(next) => setPrDialogBody(next)}
-                  />
-                )}
-              </div>
-              {prPreviewError !== null ? (
-                <div
-                  role="alert"
-                  className="flex items-center justify-between gap-2 rounded-lg border border-destructive/20 bg-destructive/5 px-3 py-2 text-xs text-destructive"
-                >
-                  <span className="min-w-0 break-words">{prPreviewError}</span>
-                  <Button variant="outline" size="xs" onClick={() => void generatePrPreview()}>
-                    <T>Retry</T>
-                  </Button>
-                </div>
-              ) : null}
-              <label className="flex items-start gap-2 text-sm">
-                <Checkbox
-                  checked={prDraft}
-                  onCheckedChange={(checked) => setPrDraft(checked === true)}
-                  className="mt-0.5"
-                />
-                <span>
-                  <span className="font-medium">
-                    <T>Create as draft</T>
-                  </span>
-                  <span className="block text-xs text-muted-foreground">
-                    <T>Open this pull request as a draft instead of ready for review.</T>
-                  </span>
-                </span>
-              </label>
-            </div>
-          </ScrollArea>
-          <div className="flex items-center justify-end gap-2 border-t px-4 py-4">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                setIsPrDialogOpen(false);
-                setPrDialogTitle("");
-                setPrDialogBody("");
-                setPrPreviewInfo(null);
-                setPrPreviewState("idle");
-                setPrPreviewError(null);
-              }}
-            >
-              <T>Cancel</T>
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              disabled={prPreviewState === "loading"}
-              onClick={() => void generatePrPreview()}
-            >
-              <RefreshCwIcon className="size-3.5" aria-hidden />
-              <T>Regenerate</T>
-            </Button>
-            <Button
-              size="sm"
-              disabled={prPreviewState === "loading" || prDialogTitle.trim() === ""}
-              onClick={() => void runPrDialogAction()}
-            >
-              {gt`Create ${select(
-                { term: changeRequestTermKind(changeRequestTerminology) },
-                {
-                  mr: "MR",
-                  cr: "change request",
-                  other: "PR",
-                },
-              )}`}
-            </Button>
-          </div>
+        <SheetPopup showCloseButton={false} className="sm:max-w-[min(760px,94vw)]">
+          {isPrDialogOpen && activeEnvironmentId !== null && gitCwd !== null ? (
+            <GitPullRequestPreviewPanel
+              key={gitCwd}
+              environmentId={activeEnvironmentId}
+              cwd={gitCwd}
+              {...(owner?.threadId ? { ownerThreadId: owner.threadId } : {})}
+              {...(owner?.projectId ? { ownerProjectId: owner.projectId } : {})}
+              onClose={() => setIsPrDialogOpen(false)}
+            />
+          ) : null}
         </SheetPopup>
       </Sheet>
 

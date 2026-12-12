@@ -35,6 +35,7 @@ const RIGHT_PANEL_KINDS = [
   "thread",
   "linked-thread",
   "workflow-run",
+  "git-pr-preview",
 ] as const;
 export type RightPanelKind = (typeof RIGHT_PANEL_KINDS)[number];
 
@@ -124,6 +125,18 @@ export type RightPanelSurface =
       environmentId: string;
       runId: string;
       title: string;
+    }
+  /**
+   * The pull request review panel staged from a thread's git actions. One per
+   * thread panel; its reviewed title/body live in the panel, not in the
+   * persisted surface, so a restored tab regenerates its preview.
+   */
+  | {
+      id: "git-pr-preview";
+      kind: "git-pr-preview";
+      cwd: string;
+      projectId?: string;
+      threadId?: ThreadId;
     };
 
 export type ThreadSurface = { id: `thread:${string}`; kind: "thread"; threadId: ThreadId };
@@ -145,7 +158,7 @@ export function decodeThreadSurface(surface: object): ThreadSurface | null {
 }
 
 const RIGHT_PANEL_STORAGE_KEY = "t3code:right-panel-state:v2";
-const RIGHT_PANEL_STORAGE_VERSION = 17;
+const RIGHT_PANEL_STORAGE_VERSION = 18;
 
 export const PULL_REQUESTS_PANEL_REF = scopeThreadRef(
   EnvironmentId.make("pull-requests-panel"),
@@ -210,7 +223,14 @@ interface RightPanelStoreState {
     ref: ScopedThreadRef,
     kind: Exclude<
       RightPanelKind,
-      "file" | "terminal" | "pull-request" | "issue" | "thread" | "linked-thread" | "workflow-run"
+      | "file"
+      | "terminal"
+      | "pull-request"
+      | "issue"
+      | "thread"
+      | "linked-thread"
+      | "workflow-run"
+      | "git-pr-preview"
     >,
   ) => void;
   /** Opens a side chat or subagent of `ref`'s environment as a tab; `ref` itself has no tab. */
@@ -252,6 +272,10 @@ interface RightPanelStoreState {
     },
   ) => void;
   openIssue: (ref: ScopedThreadRef, target: IssueSurfaceTarget) => void;
+  openGitPullRequestPreview: (
+    ref: ScopedThreadRef,
+    target: { cwd: string; projectId?: string; threadId?: ThreadId },
+  ) => void;
   /**
    * Makes `target` the panel's one tab, in place of the run it held. The panel opens only the
    * first time; after that it stays as the user left it.
@@ -308,7 +332,14 @@ interface RightPanelStoreState {
     ref: ScopedThreadRef,
     kind: Exclude<
       RightPanelKind,
-      "file" | "terminal" | "pull-request" | "issue" | "thread" | "linked-thread" | "workflow-run"
+      | "file"
+      | "terminal"
+      | "pull-request"
+      | "issue"
+      | "thread"
+      | "linked-thread"
+      | "workflow-run"
+      | "git-pr-preview"
     >,
   ) => void;
   setThreadPanelOpen: (
@@ -347,6 +378,7 @@ const singletonSurface = (
     | "thread"
     | "linked-thread"
     | "workflow-run"
+    | "git-pr-preview"
   >,
 ): RightPanelSurface => {
   switch (kind) {
@@ -847,6 +879,21 @@ export function migratePersistedRightPanelState(persistedState: unknown): {
                         }),
                       ];
                     }
+                    if (surface.kind === "git-pr-preview") {
+                      if (typeof surface.cwd !== "string" || surface.cwd.length === 0) return [];
+                      const { projectId, threadId } = surface;
+                      return [
+                        {
+                          id: "git-pr-preview" as const,
+                          kind: "git-pr-preview" as const,
+                          cwd: surface.cwd,
+                          ...(typeof projectId === "string" ? { projectId } : {}),
+                          ...(typeof threadId === "string" && threadId.length > 0
+                            ? { threadId: ThreadId.make(threadId) }
+                            : {}),
+                        },
+                      ];
+                    }
                     if (surface.kind !== "terminal") return [surface];
                     if (
                       !("resourceId" in surface) ||
@@ -1215,6 +1262,19 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
                   ),
                 }
               : next;
+          }),
+        ),
+      openGitPullRequestPreview: (ref, target) =>
+        set((state) =>
+          userAction(state, scopedThreadKey(ref), (current) => {
+            const surface: RightPanelSurface = {
+              id: "git-pr-preview",
+              kind: "git-pr-preview",
+              cwd: target.cwd,
+              ...(target.projectId === undefined ? {} : { projectId: target.projectId }),
+              ...(target.threadId === undefined ? {} : { threadId: target.threadId }),
+            };
+            return upsertSurface(current, surface);
           }),
         ),
       openWorkflowRun: (ref, target) =>
@@ -1791,6 +1851,7 @@ useRightPanelStore.subscribe((next, previous) => {
     for (const surface of closedInOrder.map(withoutReveal)) {
       if (
         surface.kind === "terminal" ||
+        surface.kind === "git-pr-preview" ||
         (surface.kind === "preview" && surface.resourceId !== null)
       )
         continue;

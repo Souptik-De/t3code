@@ -33,6 +33,7 @@ import { getConfiguredPreviewUrls } from "../preview/previewEmptyStateLogic";
 import { pullRequestPanelContext } from "../pullRequest/pullRequestDetail.logic";
 import { PullRequestDetailGhost } from "../pullRequest/PullRequestGhosts";
 import { PullRequestsUnavailableState } from "../pullRequest/PullRequestsUnavailableState";
+import { GitPullRequestPreviewPanel } from "../GitPullRequestPreviewPanel";
 import {
   loadIssueDetailPanel,
   loadPullRequestDetailPanel,
@@ -346,5 +347,17 @@ export function RightPanelSurfaceContent(props: {
         </Suspense>
       );
     }
+    case "git-pr-preview":
+      return (
+        <GitPullRequestPreviewPanel
+          key={surface.id}
+          environmentId={props.environmentId}
+          cwd={surface.cwd}
+          panelRef={threadRef}
+          {...(surface.threadId ? { ownerThreadId: surface.threadId } : {})}
+          {...(surface.projectId ? { ownerProjectId: surface.projectId as ProjectId } : {})}
+          onClose={() => onCloseSurface(surface)}
+        />
+      );
   }
 }
