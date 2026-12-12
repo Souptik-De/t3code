@@ -1,5 +1,5 @@
-import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import { EnvironmentId, RunId, ThreadId } from "@t3tools/contracts";
+import { scopeThreadRef, scopedThreadKey } from "@t3tools/client-runtime/environment";
+import { EnvironmentId, ProjectId, RunId, ThreadId } from "@t3tools/contracts";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
 
 import { useClosedViewStore } from "./closedViewStore";
@@ -990,6 +990,52 @@ describe("rightPanelStore", () => {
       "file:README.md",
       "diff",
       "file:src/next.ts",
+    ]);
+  });
+
+  it("opens one FirmwareForge tab per thread and does not remember it when closed", () => {
+    const store = useRightPanelStore.getState();
+    const projectId = ProjectId.make("firmware-project");
+    store.open(refA, "diff");
+    store.openFirmwareForge(refA, { projectId, threadId: refA.threadId });
+    store.openFirmwareForge(refA);
+    let state = selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, refA);
+    expect(state.surfaces.map((surface) => surface.id)).toEqual(["diff", "firmware-forge"]);
+    expect(state.activeSurfaceId).toBe("firmware-forge");
+    expect(state.surfaces[1]).toMatchObject({
+      kind: "firmware-forge",
+      projectId,
+      threadId: refA.threadId,
+    });
+
+    store.closeSurface(refA, "firmware-forge");
+    expect(useClosedViewStore.getState().entries).toEqual([]);
+    store.openFirmwareForge(refA);
+    state = selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, refA);
+    expect(state.surfaces).toHaveLength(2);
+    expect(state.activeSurfaceId).toBe("firmware-forge");
+  });
+
+  it("migrates only well-formed FirmwareForge surfaces", () => {
+    const migrated = migratePersistedRightPanelState({
+      byThreadKey: {
+        [scopedThreadKey(refA)]: {
+          isOpen: true,
+          activeSurfaceId: "firmware-forge",
+          surfaces: [
+            { id: "firmware-forge", kind: "firmware-forge", projectId: "firmware-project" },
+            { id: "firmware-forge:bad", kind: "firmware-forge" },
+          ],
+        },
+      },
+    });
+    const surfaces = migrated.byThreadKey[scopedThreadKey(refA)]?.surfaces;
+    expect(surfaces).toEqual([
+      {
+        id: "firmware-forge",
+        kind: "firmware-forge",
+        projectId: ProjectId.make("firmware-project"),
+      },
     ]);
   });
 });

@@ -51,6 +51,7 @@ import {
 import { CSS } from "@dnd-kit/utilities";
 import {
   Bot,
+  CircuitBoard,
   CircleDotIcon,
   Smartphone,
   ChevronDown,
@@ -186,6 +187,8 @@ export interface RightPanelTabsProps {
   onAddPullRequest: () => void;
   onAddPullRequests: () => void;
   onAddDevice: () => void;
+  /** Absent where the FirmwareForge workbench is not offered. */
+  onAddFirmwareForge?: (() => void) | undefined;
   /** Absent where subagents are not offered (e.g. non-thread pages). */
   onAddSubagents?: (() => void) | undefined;
   /** Absent where side chats are not offered. */
@@ -197,6 +200,7 @@ export interface RightPanelTabsProps {
   pullRequestAvailable: boolean;
   pullRequestsAvailable: boolean;
   deviceAvailable: boolean;
+  firmwareForgeAvailable?: boolean;
   subagentsAvailable?: boolean;
   subagentsStatus?: "approval" | "user_input" | "running" | null | undefined;
   sideChatAvailable?: boolean;
@@ -228,6 +232,7 @@ const SURFACE_DISABLED_REASONS = {
   pullRequest: msg("This thread's branch has no pull request yet."),
   pullRequests: msg("This thread has no linked items."),
   device: msg("Devices are only available from a thread."),
+  firmwareForge: msg("FirmwareForge is only available from a thread."),
   subagents: msg("This thread has no subagents yet."),
   sideChat: msg("Side chats start after the first message."),
 } as const;
@@ -255,6 +260,7 @@ const SURFACE_UNAVAILABLE_HINTS = {
   pullRequest: msg("No pull request on this branch yet."),
   pullRequests: msg("No linked items available."),
   device: msg("Available from a thread."),
+  firmwareForge: msg("Available from a thread."),
   subagents: msg("No subagents in this thread yet."),
   sideChat: msg("Available after the first message."),
 } as const;
@@ -380,6 +386,8 @@ function RightPanelEmptyState(props: {
   onAddPullRequest: () => void;
   onAddPullRequests: () => void;
   onAddDevice: () => void;
+  /** Absent where the FirmwareForge workbench is not offered. */
+  onAddFirmwareForge?: (() => void) | undefined;
   /** Absent where subagents are not offered. */
   onAddSubagents?: (() => void) | undefined;
   /** Absent where side chats are not offered. */
@@ -391,6 +399,7 @@ function RightPanelEmptyState(props: {
   pullRequestAvailable: boolean;
   pullRequestsAvailable: boolean;
   deviceAvailable: boolean;
+  firmwareForgeAvailable?: boolean;
   subagentsAvailable: boolean;
   sideChatAvailable: boolean;
   sideChatDisabledReason: string | null;
@@ -459,6 +468,19 @@ function RightPanelEmptyState(props: {
       disabledReason: messages(SURFACE_UNAVAILABLE_HINTS.device),
       onClick: props.onAddDevice,
     },
+    ...(props.onAddFirmwareForge
+      ? [
+          {
+            label: "FirmwareForge",
+            description: msg("Browse embedded workbench features."),
+            icon: CircuitBoard,
+            shortcut: "W",
+            available: props.firmwareForgeAvailable === true,
+            disabledReason: messages(SURFACE_UNAVAILABLE_HINTS.firmwareForge),
+            onClick: props.onAddFirmwareForge,
+          },
+        ]
+      : []),
     ...(props.onAddSubagents
       ? [
           {
@@ -691,6 +713,8 @@ function surfaceTitle(
       return surface.title;
     case "git-pr-preview":
       return resolve(msg("Create PR"));
+    case "firmware-forge":
+      return "FirmwareForge";
     case "linked-thread":
       return linkedThreadTitle(surface, resolve(msg`Thread on ${{ label: surface.label }}`));
     case "preview": {
@@ -758,6 +782,8 @@ function SurfaceIcon({
   switch (surface.kind) {
     case "git-pr-preview":
       return <PullRequestGlyph.pullRequest className="size-3 shrink-0" />;
+    case "firmware-forge":
+      return <CircuitBoard className="size-3 shrink-0" />;
     case "preview":
       return <PreviewFavicon capturedUrl={previewCapturedUrl} url={previewUrl} />;
     case "diff":
@@ -1425,6 +1451,18 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
       disabledReason: messages(SURFACE_DISABLED_REASONS.device),
       onClick: props.onAddDevice,
     },
+    ...(props.onAddFirmwareForge
+      ? [
+          {
+            label: "FirmwareForge",
+            icon: CircuitBoard,
+            shortcut: "W",
+            available: props.firmwareForgeAvailable === true,
+            disabledReason: messages(SURFACE_DISABLED_REASONS.firmwareForge),
+            onClick: props.onAddFirmwareForge,
+          },
+        ]
+      : []),
     ...(props.onAddSubagents
       ? [
           {
@@ -1982,6 +2020,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
             onAddPullRequest={props.onAddPullRequest}
             onAddPullRequests={props.onAddPullRequests}
             onAddDevice={props.onAddDevice}
+            onAddFirmwareForge={props.onAddFirmwareForge}
             onAddSubagents={props.onAddSubagents}
             onAddSideChat={props.onAddSideChat}
             browserAvailable={props.browserAvailable}
@@ -1991,6 +2030,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
             pullRequestAvailable={props.pullRequestAvailable}
             pullRequestsAvailable={props.pullRequestsAvailable}
             deviceAvailable={props.deviceAvailable}
+            firmwareForgeAvailable={props.firmwareForgeAvailable ?? false}
             subagentsAvailable={props.subagentsAvailable === true}
             sideChatAvailable={props.sideChatAvailable === true}
             sideChatDisabledReason={props.sideChatDisabledReason ?? null}

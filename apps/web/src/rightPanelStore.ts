@@ -3,7 +3,13 @@ import {
   scopedThreadKey,
   scopeThreadRef,
 } from "@t3tools/client-runtime/environment";
-import { EnvironmentId, RunId, ThreadId, type ScopedThreadRef } from "@t3tools/contracts";
+import {
+  EnvironmentId,
+  ProjectId,
+  RunId,
+  ThreadId,
+  type ScopedThreadRef,
+} from "@t3tools/contracts";
 import { msg } from "gt-react";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
@@ -36,6 +42,7 @@ const RIGHT_PANEL_KINDS = [
   "linked-thread",
   "workflow-run",
   "git-pr-preview",
+  "firmware-forge",
 ] as const;
 export type RightPanelKind = (typeof RIGHT_PANEL_KINDS)[number];
 
@@ -137,6 +144,13 @@ export type RightPanelSurface =
       cwd: string;
       projectId?: string;
       threadId?: ThreadId;
+    }
+  /** FirmwareForge workbench: local demos of the embedded toolchain, no device required. */
+  | {
+      id: "firmware-forge";
+      kind: "firmware-forge";
+      projectId?: ProjectId;
+      threadId?: ThreadId;
     };
 
 export type ThreadSurface = { id: `thread:${string}`; kind: "thread"; threadId: ThreadId };
@@ -158,7 +172,7 @@ export function decodeThreadSurface(surface: object): ThreadSurface | null {
 }
 
 const RIGHT_PANEL_STORAGE_KEY = "t3code:right-panel-state:v2";
-const RIGHT_PANEL_STORAGE_VERSION = 18;
+const RIGHT_PANEL_STORAGE_VERSION = 19;
 
 export const PULL_REQUESTS_PANEL_REF = scopeThreadRef(
   EnvironmentId.make("pull-requests-panel"),
@@ -231,6 +245,7 @@ interface RightPanelStoreState {
       | "linked-thread"
       | "workflow-run"
       | "git-pr-preview"
+      | "firmware-forge"
     >,
   ) => void;
   /** Opens a side chat or subagent of `ref`'s environment as a tab; `ref` itself has no tab. */
@@ -275,6 +290,11 @@ interface RightPanelStoreState {
   openGitPullRequestPreview: (
     ref: ScopedThreadRef,
     target: { cwd: string; projectId?: string; threadId?: ThreadId },
+  ) => void;
+  /** Opens the FirmwareForge workbench beside a thread; one tab per thread, regenerated on open. */
+  openFirmwareForge: (
+    ref: ScopedThreadRef,
+    target?: { projectId?: ProjectId; threadId?: ThreadId },
   ) => void;
   /**
    * Makes `target` the panel's one tab, in place of the run it held. The panel opens only the
@@ -340,6 +360,7 @@ interface RightPanelStoreState {
       | "linked-thread"
       | "workflow-run"
       | "git-pr-preview"
+      | "firmware-forge"
     >,
   ) => void;
   setThreadPanelOpen: (
@@ -379,6 +400,7 @@ const singletonSurface = (
     | "linked-thread"
     | "workflow-run"
     | "git-pr-preview"
+    | "firmware-forge"
   >,
 ): RightPanelSurface => {
   switch (kind) {
@@ -894,6 +916,22 @@ export function migratePersistedRightPanelState(persistedState: unknown): {
                         },
                       ];
                     }
+                    if (surface.kind === "firmware-forge") {
+                      if (surface.id !== "firmware-forge") return [];
+                      const { projectId, threadId } = surface;
+                      return [
+                        {
+                          id: "firmware-forge" as const,
+                          kind: "firmware-forge" as const,
+                          ...(typeof projectId === "string"
+                            ? { projectId: ProjectId.make(projectId) }
+                            : {}),
+                          ...(typeof threadId === "string" && threadId.length > 0
+                            ? { threadId: ThreadId.make(threadId) }
+                            : {}),
+                        },
+                      ];
+                    }
                     if (surface.kind !== "terminal") return [surface];
                     if (
                       !("resourceId" in surface) ||
@@ -1273,6 +1311,18 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
               cwd: target.cwd,
               ...(target.projectId === undefined ? {} : { projectId: target.projectId }),
               ...(target.threadId === undefined ? {} : { threadId: target.threadId }),
+            };
+            return upsertSurface(current, surface);
+          }),
+        ),
+      openFirmwareForge: (ref, target) =>
+        set((state) =>
+          userAction(state, scopedThreadKey(ref), (current) => {
+            const surface: RightPanelSurface = {
+              id: "firmware-forge",
+              kind: "firmware-forge",
+              ...(target?.projectId === undefined ? {} : { projectId: target.projectId }),
+              ...(target?.threadId === undefined ? {} : { threadId: target.threadId }),
             };
             return upsertSurface(current, surface);
           }),
@@ -1852,6 +1902,7 @@ useRightPanelStore.subscribe((next, previous) => {
       if (
         surface.kind === "terminal" ||
         surface.kind === "git-pr-preview" ||
+        surface.kind === "firmware-forge" ||
         (surface.kind === "preview" && surface.resourceId !== null)
       )
         continue;

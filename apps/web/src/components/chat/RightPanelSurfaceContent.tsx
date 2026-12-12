@@ -48,6 +48,11 @@ const DevicePanel = lazy(() =>
   import("../device/DevicePanel").then((module) => ({ default: module.DevicePanel })),
 );
 const FilePreviewPanel = lazy(() => import("../files/FilePreviewPanel"));
+const FirmwareForgePanel = lazy(() =>
+  import("../firmwareForge/FirmwareForgePanel").then((module) => ({
+    default: module.FirmwareForgePanel,
+  })),
+);
 const PullRequestDetailPanel = lazy(() => trackRequiredChunkLoad(loadPullRequestDetailPanel));
 const IssueDetailPanel = lazy(() => trackRequiredChunkLoad(loadIssueDetailPanel));
 const ThreadPullRequestsPanel = lazy(() => trackRequiredChunkLoad(loadThreadPullRequestsPanel));
@@ -358,6 +363,12 @@ export function RightPanelSurfaceContent(props: {
           {...(surface.projectId ? { ownerProjectId: surface.projectId as ProjectId } : {})}
           onClose={() => onCloseSurface(surface)}
         />
+      );
+    case "firmware-forge":
+      return (
+        <Suspense fallback={null}>
+          <FirmwareForgePanel key={surface.id} onClose={() => onCloseSurface(surface)} />
+        </Suspense>
       );
   }
 }

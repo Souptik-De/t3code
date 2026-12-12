@@ -67,6 +67,7 @@ import {
   BotIcon,
   BugIcon,
   ChartNoAxesColumnIcon,
+  CircuitBoardIcon,
   CheckIcon,
   ChevronRightIcon,
   CornerLeftUpIcon,
@@ -1798,6 +1799,23 @@ function OpenCommandPaletteDialog(props: {
       icon: <BotIcon className={ITEM_ICON_CLASS} />,
       run: async () => {
         useRightPanelStore.getState().open(threadRef, "subagents");
+      },
+    });
+  }
+
+  if (activeThread !== null) {
+    const threadRef = scopeThreadRef(activeThread.environmentId, activeThread.id);
+    actionItems.push({
+      kind: "action",
+      value: "action:open-firmware-forge",
+      searchTerms: ["firmwareforge", "firmware", "embedded", "schematic", "workbench"],
+      title: gt`Open FirmwareForge`,
+      icon: <CircuitBoardIcon className={ITEM_ICON_CLASS} />,
+      run: async () => {
+        useRightPanelStore.getState().openFirmwareForge(threadRef, {
+          ...(activeThread.projectId ? { projectId: activeThread.projectId } : {}),
+          threadId: threadRef.threadId,
+        });
       },
     });
   }

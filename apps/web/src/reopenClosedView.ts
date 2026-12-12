@@ -165,6 +165,7 @@ export async function reopenClosedView(
       break;
     case "workflow-run":
     case "git-pr-preview":
+    case "firmware-forge":
       return false;
     default:
       panels.open(ref, surface.kind);

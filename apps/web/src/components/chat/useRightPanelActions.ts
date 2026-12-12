@@ -202,6 +202,14 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
     useRightPanelStore.getState().open(activeThreadRef, "device");
   };
   const addDeviceSurfaceStable = useStableCallback(addDeviceSurface);
+  const addFirmwareForgeSurface = () => {
+    if (!activeThreadRef) return;
+    useRightPanelStore.getState().openFirmwareForge(activeThreadRef, {
+      ...(activeProject === null ? {} : { projectId: activeProject.id }),
+      threadId: activeThreadRef.threadId,
+    });
+  };
+  const addFirmwareForgeSurfaceStable = useStableCallback(addFirmwareForgeSurface);
   const openFileSurface = (relativePath: string, tabMode?: FileTabMode) => {
     if (!activeThreadRef || !activeProject) return;
     useRightPanelStore.getState().openFile(activeThreadRef, relativePath, undefined, tabMode);
@@ -380,6 +388,7 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
     shortcuts,
     activateRightPanelSurfaceStable,
     addDeviceSurfaceStable,
+    addFirmwareForgeSurfaceStable,
     addDiffSurfaceStable,
     addFilesSurfaceStable,
     addPullRequestSurfaceStable,

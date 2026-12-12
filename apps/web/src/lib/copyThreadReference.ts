@@ -320,6 +320,7 @@ export function resolveActiveReferenceCopyTarget(
       case "terminal":
       case "workflow-run":
       case "git-pr-preview":
+      case "firmware-forge":
         break;
     }
   }
