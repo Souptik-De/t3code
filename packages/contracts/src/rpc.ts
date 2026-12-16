@@ -116,6 +116,17 @@ import {
   FilesystemBrowseError,
 } from "./filesystem.ts";
 import {
+  FirmwareBoardInstallInput,
+  FirmwareBoardInstallResult,
+  FirmwareBoardSearchInput,
+  FirmwareBoardSearchResult,
+  FirmwareCircuitApplyInput,
+  FirmwareCircuitResult,
+  FirmwareCircuitThreadInput,
+  FirmwareGenerateStepInput,
+  FirmwareServiceError,
+} from "./firmware.ts";
+import {
   WorkspaceFoldersError,
   TaskFolder,
   TaskFolderError,
@@ -593,6 +604,13 @@ export const WS_METHODS = {
   gitGeneratePullRequestPreview: "git.generatePullRequestPreview",
   gitResolvePullRequest: "git.resolvePullRequest",
   gitPreparePullRequestThread: "git.preparePullRequestThread",
+
+  firmwareGetCircuit: "firmware.getCircuit",
+  firmwareApplyCircuitOps: "firmware.applyCircuitOps",
+  firmwareClearCircuit: "firmware.clearCircuit",
+  firmwareBoardSearch: "firmware.boardSearch",
+  firmwareBoardInstall: "firmware.boardInstall",
+  firmwareGenerateStep: "firmware.generateStep",
 
   reviewGetBranchCommits: "review.getBranchCommits",
   reviewGetDiffPreview: "review.getDiffPreview",
@@ -2094,6 +2112,44 @@ const WsGitPreparePullRequestThreadRpc = Rpc.make(WS_METHODS.gitPreparePullReque
   error: Schema.Union([GitManagerServiceError, EnvironmentAuthorizationError]),
 });
 
+const firmwareRpcError = Schema.Union([FirmwareServiceError, EnvironmentAuthorizationError]);
+
+const WsFirmwareGetCircuitRpc = Rpc.make(WS_METHODS.firmwareGetCircuit, {
+  payload: FirmwareCircuitThreadInput,
+  success: FirmwareCircuitResult,
+  error: firmwareRpcError,
+});
+
+const WsFirmwareApplyCircuitOpsRpc = Rpc.make(WS_METHODS.firmwareApplyCircuitOps, {
+  payload: FirmwareCircuitApplyInput,
+  success: FirmwareCircuitResult,
+  error: firmwareRpcError,
+});
+
+const WsFirmwareClearCircuitRpc = Rpc.make(WS_METHODS.firmwareClearCircuit, {
+  payload: FirmwareCircuitThreadInput,
+  success: FirmwareCircuitResult,
+  error: firmwareRpcError,
+});
+
+const WsFirmwareBoardSearchRpc = Rpc.make(WS_METHODS.firmwareBoardSearch, {
+  payload: FirmwareBoardSearchInput,
+  success: FirmwareBoardSearchResult,
+  error: firmwareRpcError,
+});
+
+const WsFirmwareBoardInstallRpc = Rpc.make(WS_METHODS.firmwareBoardInstall, {
+  payload: FirmwareBoardInstallInput,
+  success: FirmwareBoardInstallResult,
+  error: firmwareRpcError,
+});
+
+const WsFirmwareGenerateStepRpc = Rpc.make(WS_METHODS.firmwareGenerateStep, {
+  payload: FirmwareGenerateStepInput,
+  success: FirmwareCircuitResult,
+  error: firmwareRpcError,
+});
+
 const WsVcsListRefsRpc = Rpc.make(WS_METHODS.vcsListRefs, {
   payload: VcsListRefsInput,
   success: VcsListRefsResult,
@@ -2923,6 +2979,12 @@ export const WsRpcGroup = RpcGroup.make(
   WsGitGeneratePullRequestPreviewRpc,
   WsGitResolvePullRequestRpc,
   WsGitPreparePullRequestThreadRpc,
+  WsFirmwareGetCircuitRpc,
+  WsFirmwareApplyCircuitOpsRpc,
+  WsFirmwareClearCircuitRpc,
+  WsFirmwareBoardSearchRpc,
+  WsFirmwareBoardInstallRpc,
+  WsFirmwareGenerateStepRpc,
   WsVcsListRefsRpc,
   WsVcsCreateWorktreeRpc,
   WsVcsRemoveWorktreeRpc,

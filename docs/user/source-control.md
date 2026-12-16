@@ -90,14 +90,15 @@ Open **Issues** from the sidebar utility row or **Open issues** in the command p
 
 ## FirmwareForge workbench panel
 
-This fork adds a **FirmwareForge** surface to the right panel, opened from the panel's **+** menu (or `W` in the empty panel), the command palette's **Open FirmwareForge**, or a thread's right-panel launcher. It demos the distinctive features of the FirmwareForge embedded workbench beside a thread:
+This fork adds a **FirmwareForge** surface to the right panel, opened from the panel's **+** menu (or `W` in the empty panel), the command palette's **Open FirmwareForge**, or a thread's right-panel launcher. The circuit lives on the server, so the agent and you edit the same document:
 
-- **Schematic**: renders a local sample circuit with FirmwareForge's parsing, layout, and wire-routing rules. Selecting a part highlights its wires; a wire can be recolored, and **Mark sketch changed** shows the stale-diagram warning. The schematic is sample data, not generated from your sketch.
-- **Board manager**: searches a small local catalog and toggles installed platforms. In the original app this calls `arduino-cli` through Electron IPC; this panel never runs the CLI.
-- **Plan**: an example planning-mode checklist whose progress is stored only in the panel.
-- **Serial**: a fixed sample buffer with a clear button. No serial port is opened.
+- **Schematic**: real Wokwi components (`@wokwi/elements`) with FirmwareForge's wire routing, pin labels, drag-to-move, and wire recoloring. Ask the agent to build step by step — it adds the board, then parts and wires with the `firmware_circuit_apply` tool, recording each step below the schematic. You can drag parts and recolor wires yourself; both sides share the same server-side circuit.
+- **Generate step**: describe the next step in the Schematic tab and pick the model that should generate its circuit operations (per-call picker, falling back to **Settings → Source control & issues** text-generation model, or the `firmwareModelSelection` setting). The chosen model returns ops that are applied and saved as a build step.
+- **Boards**: live `arduino-cli core search` / `core install` on the server host. When `arduino-cli` is not installed there, the tab says so instead of guessing.
+- **Build-step history**: select a numbered step to inspect that intermediate circuit, or choose **Final** to return to the completed design.
+- **Serial**: shows an empty, explicit state. It does not fabricate sample logs or connect to serial devices. Live serial (and compile/upload) needs a server serial bridge and `arduino-cli compile/upload`; nothing in the panel reports a hardware result.
 
-AI generation (Gemini with Groq fallback), compiling, uploading, live serial I/O, and the Monaco editor remain in the FirmwareForge app and need its API keys, `arduino-cli`, and a connected board. Nothing in the panel reports a hardware result.
+The agent's own model is the thread model you pick in the composer, so circuit building, code writing, and review can each run on a different model by using different threads or the per-step picker above.
 
 ## Troubleshooting
 

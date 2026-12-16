@@ -1,7 +1,9 @@
 import {
   AgentToolsListError,
+  emptyFirmwareCircuit,
   GitCommandError,
   OrchestrationDispatchCommandError,
+  type FirmwareCircuitThreadInput,
 } from "@t3tools/contracts";
 // @effect-diagnostics-next-line nodeBuiltinImport:off -- A synchronous digest inside the pure provider mapping.
 import * as NodeCrypto from "node:crypto";
@@ -272,6 +274,7 @@ import * as WorkspacePaths from "./workspace/WorkspacePaths.ts";
 import * as VcsStatusBroadcaster from "./vcs/VcsStatusBroadcaster.ts";
 import * as VcsProvisioningService from "./vcs/VcsProvisioningService.ts";
 import * as GitWorkflowService from "./git/GitWorkflowService.ts";
+import * as FirmwareCircuitService from "./firmware/FirmwareCircuitService.ts";
 import { assertCheckoutIdle } from "./git/sharedCheckoutGuard.ts";
 import { refreshPushedPullRequests } from "./git/refreshPushedPullRequests.ts";
 import { linkCreatedPullRequest } from "./git/linkCreatedPullRequest.ts";
@@ -2122,6 +2125,18 @@ export const layerWsRpc = (
       const remoteOpenTargets = yield* RemoteOpenTargets.RemoteOpenTargets;
       const directEndpoints = yield* DirectEndpoints.DirectEndpoints;
       const gitWorkflow = yield* GitWorkflowService.GitWorkflowService;
+      const firmwareService = yield* Effect.serviceOption(
+        FirmwareCircuitService.FirmwareCircuitService,
+      );
+      const firmware = Option.getOrElse(firmwareService, () => ({
+        getCircuit: (input: FirmwareCircuitThreadInput) =>
+          Effect.succeed({ circuit: emptyFirmwareCircuit(input.threadId) }),
+        applyCircuitOps: () => Effect.die("FirmwareCircuitService is unavailable"),
+        clearCircuit: () => Effect.die("FirmwareCircuitService is unavailable"),
+        boardSearch: () => Effect.die("FirmwareCircuitService is unavailable"),
+        boardInstall: () => Effect.die("FirmwareCircuitService is unavailable"),
+        generateStep: () => Effect.die("FirmwareCircuitService is unavailable"),
+      }));
       const review = yield* ReviewService.ReviewService;
       const vcsProvisioning = yield* VcsProvisioningService.VcsProvisioningService;
       const vcsStatusBroadcaster = yield* VcsStatusBroadcaster.VcsStatusBroadcaster;
@@ -4244,6 +4259,12 @@ export const layerWsRpc = (
         [WS_METHODS.gitGeneratePullRequestPreview]: (input) =>
           gitWorkflow.previewPullRequest(input),
         [WS_METHODS.gitResolvePullRequest]: (input) => gitWorkflow.resolvePullRequest(input),
+        [WS_METHODS.firmwareGetCircuit]: (input) => firmware.getCircuit(input),
+        [WS_METHODS.firmwareApplyCircuitOps]: (input) => firmware.applyCircuitOps(input),
+        [WS_METHODS.firmwareClearCircuit]: (input) => firmware.clearCircuit(input),
+        [WS_METHODS.firmwareBoardSearch]: (input) => firmware.boardSearch(input),
+        [WS_METHODS.firmwareBoardInstall]: (input) => firmware.boardInstall(input),
+        [WS_METHODS.firmwareGenerateStep]: (input) => firmware.generateStep(input),
         [WS_METHODS.gitPreparePullRequestThread]: (input) =>
           (input.mode === "local"
             ? assertCheckoutIdle("GitWorkflowService.preparePullRequestThread", input.cwd)

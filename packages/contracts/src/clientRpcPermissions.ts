@@ -75,6 +75,11 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.gitGenerateCommitMessagePreview]: AuthSourceControlWriteScope,
   [WS_METHODS.gitGeneratePullRequestPreview]: AuthSourceControlWriteScope,
   [WS_METHODS.gitPreparePullRequestThread]: AuthSourceControlWriteScope,
+  // Firmware circuit edits run on the server like a terminal session's workspace.
+  [WS_METHODS.firmwareApplyCircuitOps]: AuthTerminalOperateScope,
+  [WS_METHODS.firmwareClearCircuit]: AuthTerminalOperateScope,
+  [WS_METHODS.firmwareBoardInstall]: AuthTerminalOperateScope,
+  [WS_METHODS.firmwareGenerateStep]: AuthTerminalOperateScope,
   [WS_METHODS.vcsCreateWorktree]: AuthSourceControlWriteScope,
   [WS_METHODS.vcsRemoveWorktree]: AuthSourceControlWriteScope,
   [WS_METHODS.workspaceAddTaskFolderRepository]: AuthSourceControlWriteScope,

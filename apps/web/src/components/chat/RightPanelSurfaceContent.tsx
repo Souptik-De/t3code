@@ -367,7 +367,12 @@ export function RightPanelSurfaceContent(props: {
     case "firmware-forge":
       return (
         <Suspense fallback={null}>
-          <FirmwareForgePanel key={surface.id} onClose={() => onCloseSurface(surface)} />
+          <FirmwareForgePanel
+            key={surface.id}
+            environmentId={props.environmentId}
+            threadId={surface.threadId ?? threadRef.threadId}
+            onClose={() => onCloseSurface(surface)}
+          />
         </Suspense>
       );
   }

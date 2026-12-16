@@ -24,6 +24,7 @@ import {
   SOURCE_CONTROL_MEDIA_ASSET,
 } from "@t3tools/contracts";
 import { chatMarkdownImageSource } from "@t3tools/shared/markdownHast";
+import type { Components as HastComponents } from "hast-util-to-jsx-runtime";
 import { useAtomValue } from "@effect/atom-react";
 import {
   COMPOSER_CONTEXT_CLIPBOARD_MIME,
@@ -2130,7 +2131,7 @@ function markdownRenderer(markdown: WordsHastOptions) {
   if (!renderer) {
     renderer = createMarkdownRenderer({
       markdown,
-      components: CHAT_MARKDOWN_COMPONENTS,
+      components: CHAT_MARKDOWN_COMPONENTS as unknown as Partial<HastComponents>,
       urlTransform: markdownUrlTransform,
     });
     markdownRenderers.set(markdown, renderer);
@@ -2179,7 +2180,7 @@ function markdownIslandOptions(state: ChatMarkdownComponentState): MarkdownIslan
     skills,
   } = state;
   const options: MarkdownIslandOptions = {
-    components: CHAT_MARKDOWN_COMPONENTS,
+    components: CHAT_MARKDOWN_COMPONENTS as unknown as Partial<HastComponents>,
     variant: String(headingLevelOffset),
     isIsland: (node) => {
       switch (node.tagName) {

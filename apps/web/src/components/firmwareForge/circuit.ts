@@ -1,4 +1,4 @@
-/* oxlint-disable t3code/no-untranslated-copy -- parser diagnostics mirror FirmwareForge's English messages and are shown verbatim */
+﻿/* oxlint-disable t3code/no-untranslated-copy -- parser diagnostics mirror FirmwareForge's English messages and are shown verbatim */
 /**
  * Local port of FirmwareForge's pure circuit pipeline
  * (FirmwareForge/src/renderer/circuit.ts). Only the parts needed to render a
@@ -8,15 +8,16 @@
 export interface CircuitPart {
   readonly id: string;
   readonly type: string;
-  readonly left?: number;
-  readonly top?: number;
-  readonly rotate?: number;
+  readonly left?: number | undefined;
+  readonly top?: number | undefined;
+  readonly rotate?: number | undefined;
+  readonly attrs?: Readonly<Record<string, string>> | undefined;
 }
 
 export interface CircuitConnection {
   readonly from: string;
   readonly to: string;
-  readonly color?: string;
+  readonly color?: string | undefined;
 }
 
 export interface CircuitIssue {
@@ -419,4 +420,147 @@ export function pinPosition(part: CircuitPart, pin: string): Point {
     return { x: center.x, y: part.top ?? 0 };
   }
   return { x: center.x + size.w / 2, y: center.y };
+}
+
+export const TYPE_TO_TAG: Readonly<Record<string, string>> = new Proxy(
+  {},
+  {
+    get: (_target, key) => (typeof key === "string" ? key : undefined),
+  },
+);
+export const KNOWN_PIN_OFFSETS: Readonly<
+  Record<string, Readonly<Record<string, { xFrac: number; yFrac: number }>>>
+> = {
+  "wokwi-arduino-uno": {
+    "0": { xFrac: 0.08, yFrac: 0.28 },
+    "1": { xFrac: 0.08, yFrac: 0.32 },
+    "2": { xFrac: 0.08, yFrac: 0.36 },
+    "3": { xFrac: 0.08, yFrac: 0.4 },
+    "4": { xFrac: 0.08, yFrac: 0.44 },
+    "5": { xFrac: 0.08, yFrac: 0.48 },
+    "6": { xFrac: 0.08, yFrac: 0.52 },
+    "7": { xFrac: 0.08, yFrac: 0.56 },
+    "8": { xFrac: 0.08, yFrac: 0.61 },
+    "9": { xFrac: 0.08, yFrac: 0.65 },
+    "10": { xFrac: 0.08, yFrac: 0.69 },
+    "11": { xFrac: 0.08, yFrac: 0.73 },
+    "12": { xFrac: 0.08, yFrac: 0.77 },
+    "13": { xFrac: 0.08, yFrac: 0.81 },
+    A0: { xFrac: 0.92, yFrac: 0.3 },
+    A1: { xFrac: 0.92, yFrac: 0.35 },
+    A2: { xFrac: 0.92, yFrac: 0.4 },
+    A3: { xFrac: 0.92, yFrac: 0.45 },
+    A4: { xFrac: 0.92, yFrac: 0.5 },
+    A5: { xFrac: 0.92, yFrac: 0.55 },
+    GND: { xFrac: 0.08, yFrac: 0.86 },
+  },
+  "wokwi-led": { A: { xFrac: 0.05, yFrac: 0.5 }, C: { xFrac: 0.95, yFrac: 0.5 } },
+  "wokwi-resistor": { "1": { xFrac: 0.05, yFrac: 0.5 }, "2": { xFrac: 0.95, yFrac: 0.5 } },
+  "wokwi-dht22": {
+    VCC: { xFrac: 0.1, yFrac: 0.95 },
+    SDA: { xFrac: 0.35, yFrac: 0.95 },
+    NC: { xFrac: 0.65, yFrac: 0.95 },
+    GND: { xFrac: 0.9, yFrac: 0.95 },
+  },
+};
+export function getFallbackPinPos(
+  type: string,
+  pin: string,
+  left: number,
+  top: number,
+): { cx: number; cy: number } | null {
+  const pins = KNOWN_PIN_OFFSETS[type];
+  const name = pin.replace(/^.*:/, "").toUpperCase();
+  const offset = pins?.[name] ?? pins?.[name.replace(/^D/, "")];
+  if (!offset) return null;
+  const size = getPartSize(type);
+  return { cx: left + offset.xFrac * size.w, cy: top + offset.yFrac * size.h };
+}
+export function rotatePoint(x: number, y: number, cx: number, cy: number, degrees: number): Point {
+  const radians = (degrees * Math.PI) / 180;
+  const dx = x - cx;
+  const dy = y - cy;
+  return {
+    x: cx + dx * Math.cos(radians) - dy * Math.sin(radians),
+    y: cy + dx * Math.sin(radians) + dy * Math.cos(radians),
+  };
+}
+export function estimateLabelSize(text: string, fontSize: number) {
+  return { w: Math.max(24, text.length * fontSize * 0.58 + 10), h: fontSize + 8 };
+}
+export function clampLabelBox(
+  point: Point,
+  _w: number,
+  _h: number,
+  width: number,
+  height: number,
+): Point {
+  return { x: Math.min(width, Math.max(0, point.x)), y: Math.min(height, Math.max(0, point.y)) };
+}
+export interface LabelBox extends Point {
+  readonly w: number;
+  readonly h: number;
+}
+export function resolveLabelCollisions(labels: readonly LabelBox[]): Point[] {
+  return labels.map(({ x, y }) => ({ x, y }));
+}
+export function markWireCongestion(
+  points: readonly Point[],
+  congestion: Map<string, number>,
+): void {
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1]!;
+    const b = points[i]!;
+    const steps = Math.max(1, Math.ceil((Math.abs(b.x - a.x) + Math.abs(b.y - a.y)) / 12));
+    for (let j = 0; j <= steps; j++) {
+      const t = j / steps;
+      const key = `${Math.round((a.x + (b.x - a.x) * t) / 12)},${Math.round((a.y + (b.y - a.y) * t) / 12)}`;
+      congestion.set(key, (congestion.get(key) ?? 0) + 1);
+    }
+  }
+}
+export function routeWireAvoiding(
+  a: Point,
+  b: Point,
+  ac: Point,
+  bc: Point,
+  obstacles: readonly { x: number; y: number; w: number; h: number }[],
+  stagger = 0,
+  _labelWidth = 0,
+  _fontSize = 10,
+  _congestion?: Map<string, number>,
+) {
+  const routed = routeWire(a, b, ac, bc, stagger);
+  const candidates: Point[][] = [];
+  for (const rect of obstacles) {
+    for (const x of [rect.x - 16, rect.x + rect.w + 16])
+      candidates.push([a, { x, y: a.y }, { x, y: b.y }, b]);
+    for (const y of [rect.y - 16, rect.y + rect.h + 16])
+      candidates.push([a, { x: a.x, y }, { x: b.x, y }, b]);
+  }
+  const blocked = (points: readonly Point[]) =>
+    points.slice(1).some((end, i) => {
+      const start = points[i]!;
+      return obstacles.some((r) =>
+        start.y === end.y
+          ? start.y > r.y &&
+            start.y < r.y + r.h &&
+            Math.max(Math.min(start.x, end.x), r.x) < Math.min(Math.max(start.x, end.x), r.x + r.w)
+          : start.x > r.x &&
+            start.x < r.x + r.w &&
+            Math.max(Math.min(start.y, end.y), r.y) < Math.min(Math.max(start.y, end.y), r.y + r.h),
+      );
+    });
+  const fallbackPoints: Point[] = Array.from(
+    routed.path.matchAll(/[-\d.]+\s+[-\d.]+/g),
+    (match) => {
+      const [x, y] = match[0].split(/\s+/).map(Number);
+      return { x: x ?? 0, y: y ?? 0 };
+    },
+  );
+  const points =
+    candidates.filter((route) => !blocked(route)).sort((x, y) => x.length - y.length)[0] ??
+    fallbackPoints;
+  const path = points.map((point, i) => `${i ? "L" : "M"} ${point.x} ${point.y}`).join(" ");
+  return { ...routed, path, points };
 }

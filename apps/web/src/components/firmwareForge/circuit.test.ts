@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
+import { ThreadId, type FirmwareCircuit } from "@t3tools/contracts";
 
 import {
   computeBounds,
@@ -10,9 +11,54 @@ import {
   routeWire,
   wireOverrideKey,
 } from "./circuit";
+import { circuitAtStep, stepTitleForDisplay } from "./stepHistory";
 import { SAMPLE_CIRCUITS } from "./sampleData";
 
 describe("FirmwareForge circuit pipeline", () => {
+  it("keeps generated step pills concise when model titles include their own number", () => {
+    expect(stepTitleForDisplay("Step 3: Wire the LED circuit")).toBe("Wire the LED circuit");
+    expect(stepTitleForDisplay("Add LED and resistor")).toBe("Add LED and resistor");
+  });
+
+  it("replays a selected build step and keeps the final circuit available", () => {
+    const circuit: FirmwareCircuit = {
+      threadId: ThreadId.make("thread-history"),
+      parts: [
+        { id: "board", type: "wokwi-arduino-uno" },
+        { id: "led", type: "wokwi-led" },
+      ],
+      connections: [{ from: "board:13", to: "led:A" }],
+      steps: [
+        {
+          id: "step-1",
+          title: "Add board",
+          ops: [{ kind: "addPart", part: { id: "board", type: "wokwi-arduino-uno" } }],
+          at: "2026-01-01T00:00:00.000Z",
+          author: "agent",
+        },
+        {
+          id: "step-2",
+          title: "Add LED and wire",
+          ops: [
+            { kind: "addPart", part: { id: "led", type: "wokwi-led" } },
+            { kind: "addWire", wire: { from: "board:13", to: "led:A" } },
+          ],
+          at: "2026-01-01T00:00:01.000Z",
+          author: "agent",
+        },
+      ],
+      revision: 2,
+    };
+    expect(circuitAtStep(circuit, 0)).toMatchObject({
+      parts: [{ id: "board" }],
+      connections: [],
+    });
+    expect(circuitAtStep(circuit, null)).toMatchObject({
+      parts: [{ id: "board" }, { id: "led" }],
+      connections: [{ from: "board:13", to: "led:A" }],
+    });
+  });
+
   it("parses the sample schematics with every wire attached to a part", () => {
     for (const sample of SAMPLE_CIRCUITS) {
       const parsed = parseCircuit(sample.circuit);
