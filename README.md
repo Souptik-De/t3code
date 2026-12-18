@@ -1,134 +1,55 @@
-<p align="center">
-  <a href="https://t3.codes">
-    <img src="./assets/prod/t3-black-web-icon-192x192.png" width="80" height="80" alt="T3 Code logo" />
-  </a>
-</p>
-
 <h1 align="center">s3</h1>
 
-<p align="center">The open-source control plane for coding agents.</p>
-
-> [!IMPORTANT]
-> **s3 is a personal fork, not the official T3 Code repository.** It is maintained by
-> [@Souptik-De](https://github.com/Souptik-De) and is **not affiliated with, endorsed by, or
-> supported by T3 Tools, Inc.** The official project lives at
-> [pingdotgg/t3code](https://github.com/pingdotgg/t3code) and [t3.codes](https://t3.codes) -
-> use those for the official app, downloads, docs, and support. See [This fork](#this-fork) for
-> what this repository changes and how to get it.
+<p align="center">A local control plane for coding agents.</p>
 
 <p align="center">
-  <a href="https://t3.codes/download"><strong>Official download</strong></a> ·
-  <a href="https://apps.apple.com/us/app/t3-code-remote-claude-more/id6787819824">iOS</a> ·
-  <a href="https://play.google.com/store/apps/details?id=com.t3tools.t3code">Android</a> ·
-  <a href="https://app.t3.codes">Web</a> ·
   <a href="./docs/README.md">Docs</a> ·
-  <a href="https://discord.gg/jn4EGJjrvv">Discord</a>
+  <a href="https://github.com/Souptik-De/t3code">GitHub</a>
 </p>
 
-<p align="center">
-  <a href="https://t3.codes">
-    <img src="./.github/readme/hero.webp" width="100%" alt="T3 Code on desktop with a finished Claude thread, next to the phone app asking to approve a command from Codex" />
-  </a>
-</p>
+s3 runs coding agents on your machine and gives them one fast interface. Start a thread at your desk, then approve the next step from your phone.
 
-T3 Code runs the coding agents on your machine and gives them one fast interface. Start a thread at your desk, then approve the next step from your phone.
+It works with Claude Code, Codex, OpenCode, Grok Build, Antigravity, Kiro, Pi, Muse Code, fx, and any [ACP](./docs/user/providers-acp.md) agent. If an agent is set up on your computer, s3 can control it.
 
-It works with Claude Code, Codex, OpenCode, Grok Build, Antigravity, Kiro, Pi, Muse Code, fx, and any [ACP](./docs/user/providers-acp.md) agent. If an agent is set up on your computer, T3 Code can control it.
-
-## This fork
-
-This is my personal fork of [T3 Code](https://github.com/pingdotgg/t3code), an open-source project by T3 Tools, Inc. I keep it to experiment with features I want locally. It is not a product, comes with no support, and is not affiliated with the upstream team. All original work is theirs; see the upstream repository for the official project.
-
-### What it changes
-
-Work in progress on branches:
-
-- [`feat/git-action-staging-previews`](https://github.com/Souptik-De/t3code/tree/feat/git-action-staging-previews): staged git actions. The AI-generated commit message is shown and can be edited before anything is committed, and opening a pull request first shows a docked side panel with the generated title and a rendered markdown preview (editable, with a choose-yourself draft option) before it is submitted.
-- `feat/firmwareforge-right-panel`: a right-panel surface for FirmwareForge project features.
-
-The fork tracks upstream [`main`](https://github.com/pingdotgg/t3code); changes live on their own branches.
-
-### Getting this fork
-
-Packaged releases of this fork are not published yet, so the official installers do **not** include its changes.
-
-1. **Run from source** (recommended while the fork is in flux):
-   ```powershell
-   git clone https://github.com/Souptik-De/t3code.git
-   cd t3code
-   git switch feat/git-action-staging-previews
-   vp i
-   vp run dev
-   ```
-   Install [Vite+](https://viteplus.dev/guide/) first; the [development runbook](./docs/operations/00_development.md#first-checkout) covers the rest.
-2. **Build a Windows installer yourself** from a fork branch:
-   ```powershell
-   node scripts/build-desktop-artifact.ts --platform win --target nsis --wsl-runtime=<path-to-t3-<version>-linux-x64.tar.gz>
-   ```
-   See [Windows installer prerequisites](./docs/operations/00_development.md#windows-installer-prerequisites) and the [release runbook](./docs/operations/03_release.md).
-3. **Published builds**, if any are ever added, will appear under this fork's [Releases](https://github.com/Souptik-De/t3code/releases).
-
-For the official app instead, use the links in [Install](#install) below.
+This is a personal fork maintained by [@Souptik-De](https://github.com/Souptik-De). It is not a product and comes with no support.
 
 ## What you get
 
-- **Your subscriptions.** T3 Code does not resell tokens. It drives the agents you are already signed in to.
+- **Your subscriptions.** s3 does not resell tokens. It drives the agents you are already signed in to.
 - **Every agent in one place.** Change models in the middle of a thread. Let Claude hand a task to Codex.
 - **Desktop, web, and phone.** One server, and every client shows the same threads. There are apps for iOS and Android.
-- **Remote ready.** Run agents on any machine. Connect over your local network, Tailscale, or [T3 Connect](./docs/user/remote-access.md).
+- **Remote ready.** Run agents on any machine. Connect over your local network, Tailscale, or a relay. See [remote access](./docs/user/remote-access.md).
 - **Git built in.** Each thread can work in its own worktree. Review the diff, then commit, push, and open a pull request with one button.
+- **FirmwareForge.** A right-panel hardware workbench for building circuits step by step with an agent, browsing Arduino boards and libraries, and driving a real serial monitor. See [Source control](./docs/user/source-control.md#firmwareforge-workbench-panel).
 - **Fast.** Performance is a feature here. We measure it, and we treat a dropped frame as a bug.
-- **Open.** Source code is MIT licensed. If you don't like something, fork it under your own branding (see [Trademarks and forks](#trademarks-and-forks)).
+- **Open.** Source code is MIT licensed.
 
-## Install
+## Branches
 
-> These instructions install the **official** T3 Code. They do not include this fork's changes - see [Getting this fork](#getting-this-fork) for those.
+- [`feat/firmwareforge-right-panel`](https://github.com/Souptik-De/t3code/tree/feat/firmwareforge-right-panel): the FirmwareForge right-panel surface, circuit workbench, and Arduino tooling.
+- [`feat/git-action-staging-previews`](https://github.com/Souptik-De/t3code/tree/feat/git-action-staging-previews): staged git actions. The AI-generated commit message is shown and can be edited before anything is committed, and opening a pull request first shows a docked side panel with the generated title and a rendered markdown preview (editable, with a choose-yourself draft option) before it is submitted.
 
-### Desktop app
-
-[Download T3 Code](https://t3.codes/download) for macOS, Windows, or Linux. You can also use a package manager:
-
-| Platform       | Command                                                              |
-| -------------- | -------------------------------------------------------------------- |
-| macOS          | `brew install --cask t3-code`                                        |
-| Windows        | `winget install T3Tools.T3Code` or `scoop install extras/t3code`     |
-| Arch Linux     | `yay -S t3code-bin`                                                  |
-| Nix            | `nix profile add github:NixOS/nixpkgs/nixos-unstable#t3code`         |
-| Debian, Ubuntu | `.deb` from [Releases](https://github.com/pingdotgg/t3code/releases) |
-
-If you haven't added the Extras bucket, run `scoop bucket add extras` before installing with Scoop.
-
-### Command line
-
-This installs the `t3` command. Run `t3` to start the server and open the web app.
-
-```bash
-curl -fsSL https://t3.codes/install.sh | sh
-```
-
-On Windows, in PowerShell:
+## Run from source
 
 ```powershell
-irm https://t3.codes/install.ps1 | iex
+git clone https://github.com/Souptik-De/t3code.git
+cd t3code
+git switch feat/firmwareforge-right-panel
+vp i
+vp run dev
 ```
 
-To try it once without an install, run `npx t3@latest`.
+Install [Vite+](https://viteplus.dev/guide/) first; the [development runbook](./docs/operations/00_development.md#first-checkout) covers the rest.
 
-### Phone
+## Build a desktop installer
 
-Get the app from the [App Store](https://apps.apple.com/us/app/t3-code-remote-claude-more/id6787819824) or [Google Play](https://play.google.com/store/apps/details?id=com.t3tools.t3code). Then follow [remote access](./docs/user/remote-access.md) to connect it to your computer.
+Packaged builds of this fork are not published yet. Build one yourself on Windows:
 
-### Sign in to an agent
+```powershell
+node scripts/build-desktop-artifact.ts --platform win --target nsis --wsl-runtime=<path-to-t3-<version>-linux-x64.tar.gz>
+```
 
-T3 Code needs one agent that is installed and signed in. For example, install [Claude Code](https://claude.com/product/claude-code) and run `claude auth login`, or install [Codex CLI](https://developers.openai.com/codex/cli) and run `codex login`.
-
-[Provider setup](./docs/user/install.md#providers) has the steps for each agent. [Install T3 Code](./docs/user/install.md) covers nightly builds, AppImage, WSL, and NixOS.
-
-## "Wait, what are you selling me?"
-
-Nothing. We built T3 Code because we wanted the best possible development experience with agents. We were inspired by existing solutions like the Codex desktop app, Conductor, Claude Desktop and Cursor Glass, but none met our bar.
-
-We wanted something performant, remote-ready, and truly open. If we ever go the wrong direction, we want you to have everything you need to fork the source code and build the tool that you want, under your own name and branding.
+See [Windows installer prerequisites](./docs/operations/00_development.md#windows-installer-prerequisites) and the [release runbook](./docs/operations/03_release.md).
 
 ## Documentation
 
@@ -143,28 +64,12 @@ We wanted something performant, remote-ready, and truly open. If we ever go the 
 
 ## Contributing
 
-We have limited review capacity. Small, focused fixes are the most likely to be merged. Features need an approved discussion first.
-
-- Read [CONTRIBUTING.md](./CONTRIBUTING.md) before you report a bug or open a pull request.
-- Put feature requests in [Ideas](https://github.com/pingdotgg/t3code/discussions/categories/ideas).
-- Build from source with the [development runbook](./docs/operations/00_development.md#first-checkout). The [architecture overview](./docs/internals/01_architecture.md) explains how it works.
-- Get help in [Discord](https://discord.gg/jn4EGJjrvv).
+This fork is maintained by [@Souptik-De](https://github.com/Souptik-De). Small, focused fixes are the most likely to be reviewed. Read [CONTRIBUTING.md](./CONTRIBUTING.md) before you report a bug or open a pull request, and build from source with the [development runbook](./docs/operations/00_development.md#first-checkout).
 
 ## License
 
 The source code in this repository is licensed under the [MIT License](./LICENSE).
 
-This fork's changes are by [@Souptik-De](https://github.com/Souptik-De); the original T3 Code source and documentation are the work of T3 Tools, Inc. and its contributors.
+s3 is based on T3 Code, originally created by T3 Tools, Inc. and its contributors. All original work is theirs; this fork's changes are by [@Souptik-De](https://github.com/Souptik-De).
 
-## Trademarks and forks
-
-The MIT license applies **only to the source code**. It does not grant any rights to T3 Tools, Inc.'s trademarks, branding, or trade dress, including the **T3 Code** name, wordmark, logos, and application icons.
-
-If you fork, redistribute, or build on T3 Code's source code:
-
-- **Use your own branding.** Replace the T3 Code name, wordmark, logos, and application icons in any public fork, redistributed build, website, package, or app store listing.
-- **Be explicitly clear that your project is unofficial.** Do not use the T3 Code name, wordmark, logo, or branding in your own projects without making it unmistakably clear that your project is unofficial and not affiliated with or endorsed by T3 Tools, Inc.
-
-Using our name, wordmark, logo, or branding in a way that suggests official status or affiliation is trademark infringement and unlawful. **Any project indicating or implying that it is an official version of T3 Code when it is not will be pursued to the full extent of the law.**
-
-See [TRADEMARK.md](./TRADEMARK.md) for the full trademark and branding policy.
+The MIT license applies only to the source code. T3 Code's name, wordmark, logos, and application icons remain the trademarks of T3 Tools, Inc.; see [TRADEMARK.md](./TRADEMARK.md).
