@@ -155,3 +155,105 @@ export class FirmwareServiceError extends Schema.TaggedError<FirmwareServiceErro
     return `Firmware service failed in ${this.operation}: ${this.detail}`;
   }
 }
+export const FirmwareLibrarySearchInput = Schema.Struct({
+  query: Schema.String.check(Schema.isMaxLength(256)),
+});
+export type FirmwareLibrarySearchInput = typeof FirmwareLibrarySearchInput.Type;
+
+export const FirmwareLibrary = Schema.Struct({
+  name: Id,
+  author: Schema.optional(ShortText),
+  sentence: Schema.optional(ShortText),
+  latest: Schema.optional(ShortText),
+  installed: Schema.optional(ShortText),
+});
+export type FirmwareLibrary = typeof FirmwareLibrary.Type;
+
+export const FirmwareLibrarySearchResult = Schema.Struct({
+  available: Schema.Boolean,
+  libraries: Schema.Array(FirmwareLibrary),
+  error: Schema.optional(ShortText),
+});
+export type FirmwareLibrarySearchResult = typeof FirmwareLibrarySearchResult.Type;
+
+export const FirmwareLibraryInstallInput = Schema.Struct({
+  name: Id,
+});
+export type FirmwareLibraryInstallInput = typeof FirmwareLibraryInstallInput.Type;
+
+export const FirmwareLibraryInstallResult = Schema.Struct({
+  ok: Schema.Boolean,
+  output: Schema.String.check(Schema.isMaxLength(8192)),
+});
+export type FirmwareLibraryInstallResult = typeof FirmwareLibraryInstallResult.Type;
+
+export const FirmwarePort = Schema.Struct({
+  address: ShortText,
+  protocol: Schema.optional(ShortText),
+  label: Schema.optional(ShortText),
+  boardName: Schema.optional(ShortText),
+  boardFqbn: Schema.optional(ShortText),
+});
+export type FirmwarePort = typeof FirmwarePort.Type;
+
+export const FirmwarePortsResult = Schema.Struct({
+  available: Schema.Boolean,
+  ports: Schema.Array(FirmwarePort),
+  error: Schema.optional(ShortText),
+});
+export type FirmwarePortsResult = typeof FirmwarePortsResult.Type;
+
+export const FirmwareCompileInput = Schema.Struct({
+  fqbn: ShortText,
+  sketchPath: ShortText,
+});
+export type FirmwareCompileInput = typeof FirmwareCompileInput.Type;
+
+export const FirmwareUploadInput = Schema.Struct({
+  fqbn: ShortText,
+  sketchPath: ShortText,
+  port: ShortText,
+});
+export type FirmwareUploadInput = typeof FirmwareUploadInput.Type;
+
+export const FirmwareCommandResult = Schema.Struct({
+  ok: Schema.Boolean,
+  output: Schema.String.check(Schema.isMaxLength(16384)),
+  error: Schema.optional(ShortText),
+});
+export type FirmwareCommandResult = typeof FirmwareCommandResult.Type;
+
+export const FirmwareSerialStartInput = Schema.Struct({
+  port: ShortText,
+  baud: Schema.Int.check(Schema.isGreaterThan(0)),
+});
+export type FirmwareSerialStartInput = typeof FirmwareSerialStartInput.Type;
+
+export const FirmwareSerialStopInput = Schema.Struct({
+  port: Schema.optional(ShortText),
+});
+export type FirmwareSerialStopInput = typeof FirmwareSerialStopInput.Type;
+
+export const FirmwareSerialStatusInput = Schema.Struct({
+  port: Schema.optional(ShortText),
+});
+export type FirmwareSerialStatusInput = typeof FirmwareSerialStatusInput.Type;
+
+export const FirmwareSerialStatus = Schema.Struct({
+  running: Schema.Boolean,
+  port: Schema.optional(ShortText),
+  baud: Schema.optional(Schema.Int),
+  lines: Schema.Array(ShortText),
+  error: Schema.optional(ShortText),
+});
+export type FirmwareSerialStatus = typeof FirmwareSerialStatus.Type;
+
+export const FirmwareToolchainStatus = Schema.Struct({
+  /** True when arduino-cli answers on the server host. */
+  arduinoCliAvailable: Schema.Boolean,
+  /** True when an Arduino IDE install or its data/sketchbook folders were found. */
+  arduinoIdeDetected: Schema.Boolean,
+  /** The IDE path that was found, for the install prompt. */
+  arduinoIdePath: Schema.optional(ShortText),
+});
+export type FirmwareToolchainStatus = typeof FirmwareToolchainStatus.Type;

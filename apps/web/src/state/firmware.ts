@@ -7,6 +7,16 @@ import { useEnvironmentQuery } from "./query";
 
 export const firmwareEnvironment = createFirmwareEnvironmentAtoms(connectionAtomRuntime);
 
+/** Host Arduino toolchain state, for the install prompt when arduino-cli is missing. */
+export function useFirmwareToolchain(environmentId: EnvironmentId) {
+  const resolve = useMessages();
+  const query = useEnvironmentQuery(
+    firmwareEnvironment.toolchainStatus({ environmentId, input: {} }),
+    resolve,
+  );
+  return query.data;
+}
+
 export function useFirmwareCircuit(environmentId: EnvironmentId, threadId: ThreadId) {
   const resolve = useMessages();
   const query = useEnvironmentQuery(

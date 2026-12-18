@@ -3,9 +3,21 @@ import {
   FirmwareBoardInstallResult,
   FirmwareBoardSearchInput,
   FirmwareBoardSearchResult,
+  FirmwareCommandResult,
+  FirmwareCompileInput,
   FirmwareCircuitOp,
   FirmwareCircuitResult,
+  FirmwareLibraryInstallInput,
+  FirmwareLibraryInstallResult,
+  FirmwareLibrarySearchInput,
+  FirmwareLibrarySearchResult,
+  FirmwarePortsResult,
+  FirmwareSerialStartInput,
+  FirmwareSerialStatus,
+  FirmwareSerialStatusInput,
+  FirmwareSerialStopInput,
   FirmwareServiceError,
+  FirmwareUploadInput,
   OrchestratorMcpFailure,
 } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
@@ -96,6 +108,109 @@ const FirmwareBoardInstallTool = Tool.make("firmware_board_install", {
   .annotate(Tool.Idempotent, true)
   .annotate(Tool.OpenWorld, true);
 
+const FirmwareLibrarySearchTool = Tool.make("firmware_library_search", {
+  ...shared,
+  description:
+    "Search Arduino libraries through arduino-cli on the server host. Returns available:false when arduino-cli is not installed there; say so instead of guessing libraries.",
+  parameters: FirmwareLibrarySearchInput,
+  success: FirmwareLibrarySearchResult,
+})
+  .annotate(Tool.Title, "Search Arduino libraries")
+  .annotate(Tool.Readonly, true)
+  .annotate(Tool.Destructive, false)
+  .annotate(Tool.Idempotent, true)
+  .annotate(Tool.OpenWorld, true);
+
+const FirmwareLibraryInstallTool = Tool.make("firmware_library_install", {
+  ...shared,
+  description:
+    "Install an Arduino library through arduino-cli on the server host. Runs serially and can take minutes; the result output is truncated.",
+  parameters: FirmwareLibraryInstallInput,
+  success: FirmwareLibraryInstallResult,
+})
+  .annotate(Tool.Title, "Install Arduino library")
+  .annotate(Tool.Readonly, false)
+  .annotate(Tool.Destructive, false)
+  .annotate(Tool.Idempotent, true)
+  .annotate(Tool.OpenWorld, true);
+
+const FirmwarePortsListTool = Tool.make("firmware_ports_list", {
+  ...shared,
+  description:
+    "List connected serial/board ports detected by arduino-cli on the server host. Use before compile/upload or serial monitor. Returns available:false when arduino-cli is not installed there.",
+  success: FirmwarePortsResult,
+})
+  .annotate(Tool.Title, "List board ports")
+  .annotate(Tool.Readonly, true)
+  .annotate(Tool.Destructive, false)
+  .annotate(Tool.Idempotent, true)
+  .annotate(Tool.OpenWorld, true);
+
+const FirmwareCompileTool = Tool.make("firmware_compile", {
+  ...shared,
+  description:
+    "Compile an Arduino sketch with arduino-cli on the server host. Pass the sketch path (folder or .ino file) and the board FQBN (e.g. arduino:avr:uno). Returns compiler output; does not upload.",
+  parameters: FirmwareCompileInput,
+  success: FirmwareCommandResult,
+})
+  .annotate(Tool.Title, "Compile Arduino sketch")
+  .annotate(Tool.Readonly, true)
+  .annotate(Tool.Destructive, false)
+  .annotate(Tool.Idempotent, false)
+  .annotate(Tool.OpenWorld, true);
+
+const FirmwareUploadTool = Tool.make("firmware_upload", {
+  ...shared,
+  description:
+    "Upload a compiled Arduino sketch to a connected board with arduino-cli on the server host. Requires a real board port, FQBN, and sketch path. Fails honestly when arduino-cli or the device is unavailable.",
+  parameters: FirmwareUploadInput,
+  success: FirmwareCommandResult,
+})
+  .annotate(Tool.Title, "Upload Arduino sketch")
+  .annotate(Tool.Readonly, false)
+  .annotate(Tool.Destructive, true)
+  .annotate(Tool.Idempotent, false)
+  .annotate(Tool.OpenWorld, true);
+
+const FirmwareSerialStartTool = Tool.make("firmware_serial_start", {
+  ...shared,
+  description:
+    "Start a real serial monitor for a connected board port using arduino-cli monitor on the server host. Output is buffered and readable via firmware_serial_status. Fails honestly when the port or arduino-cli is unavailable.",
+  parameters: FirmwareSerialStartInput,
+  success: FirmwareSerialStatus,
+})
+  .annotate(Tool.Title, "Start serial monitor")
+  .annotate(Tool.Readonly, false)
+  .annotate(Tool.Destructive, false)
+  .annotate(Tool.Idempotent, false)
+  .annotate(Tool.OpenWorld, true);
+
+const FirmwareSerialStopTool = Tool.make("firmware_serial_stop", {
+  ...shared,
+  description:
+    "Stop a running serial monitor started by firmware_serial_start. Omit port to stop the most recent monitor.",
+  parameters: FirmwareSerialStopInput,
+  success: FirmwareSerialStatus,
+})
+  .annotate(Tool.Title, "Stop serial monitor")
+  .annotate(Tool.Readonly, false)
+  .annotate(Tool.Destructive, false)
+  .annotate(Tool.Idempotent, true)
+  .annotate(Tool.OpenWorld, true);
+
+const FirmwareSerialStatusTool = Tool.make("firmware_serial_status", {
+  ...shared,
+  description:
+    "Read buffered serial monitor output and status for a port started by firmware_serial_start. Returns real captured lines only; no sample output.",
+  parameters: FirmwareSerialStatusInput,
+  success: FirmwareSerialStatus,
+})
+  .annotate(Tool.Title, "Read serial monitor")
+  .annotate(Tool.Readonly, true)
+  .annotate(Tool.Destructive, false)
+  .annotate(Tool.Idempotent, true)
+  .annotate(Tool.OpenWorld, true);
+
 const FirmwareCircuitShowTool = Tool.make("firmware_circuit_show", {
   failure: Schema.Union([FirmwareServiceError, OrchestratorMcpFailure]),
   failureMode: "return" as const,
@@ -132,4 +247,12 @@ export const FirmwareToolkit = Toolkit.make(
   FirmwareCircuitShowTool,
   FirmwareBoardSearchTool,
   FirmwareBoardInstallTool,
+  FirmwareLibrarySearchTool,
+  FirmwareLibraryInstallTool,
+  FirmwarePortsListTool,
+  FirmwareCompileTool,
+  FirmwareUploadTool,
+  FirmwareSerialStartTool,
+  FirmwareSerialStopTool,
+  FirmwareSerialStatusTool,
 );

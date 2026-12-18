@@ -408,20 +408,6 @@ export function partCenter(part: CircuitPart): Point {
   return { x: (part.left ?? 0) + size.w / 2, y: (part.top ?? 0) + size.h / 2 };
 }
 
-/** Pin positions fall back to part edges; a real Wokwi render reads live pinInfo instead. */
-export function pinPosition(part: CircuitPart, pin: string): Point {
-  const size = getPartSize(part.type);
-  const center = partCenter(part);
-  const lower = pin.toLowerCase();
-  if (lower.endsWith(":gnd") || lower.includes(":5v") || lower.includes(":3v3")) {
-    return { x: center.x, y: (part.top ?? 0) + size.h };
-  }
-  if (lower.includes(":vcc") || lower.includes(":vin")) {
-    return { x: center.x, y: part.top ?? 0 };
-  }
-  return { x: center.x + size.w / 2, y: center.y };
-}
-
 export const TYPE_TO_TAG: Readonly<Record<string, string>> = new Proxy(
   {},
   {

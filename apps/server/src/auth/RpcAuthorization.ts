@@ -271,6 +271,15 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.firmwareBoardSearch]: AuthOrchestrationReadScope,
   [WS_METHODS.firmwareBoardInstall]: AuthTerminalOperateScope,
   [WS_METHODS.firmwareGenerateStep]: AuthTerminalOperateScope,
+  [WS_METHODS.firmwareLibrarySearch]: AuthOrchestrationReadScope,
+  [WS_METHODS.firmwareLibraryInstall]: AuthTerminalOperateScope,
+  [WS_METHODS.firmwarePortsList]: AuthOrchestrationReadScope,
+  [WS_METHODS.firmwareCompile]: AuthTerminalOperateScope,
+  [WS_METHODS.firmwareUpload]: AuthTerminalOperateScope,
+  [WS_METHODS.firmwareSerialStart]: AuthTerminalOperateScope,
+  [WS_METHODS.firmwareSerialStop]: AuthTerminalOperateScope,
+  [WS_METHODS.firmwareSerialStatus]: AuthOrchestrationReadScope,
+  [WS_METHODS.firmwareToolchainStatus]: AuthOrchestrationReadScope,
 } as const satisfies Readonly<Record<WsRpcMethod, AuthEnvironmentScope>>;
 
 export function requiredScopeForRpcMethod(method: string): AuthEnvironmentScope {

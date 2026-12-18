@@ -2136,6 +2136,15 @@ export const layerWsRpc = (
         boardSearch: () => Effect.die("FirmwareCircuitService is unavailable"),
         boardInstall: () => Effect.die("FirmwareCircuitService is unavailable"),
         generateStep: () => Effect.die("FirmwareCircuitService is unavailable"),
+        librarySearch: () => Effect.die("FirmwareCircuitService is unavailable"),
+        libraryInstall: () => Effect.die("FirmwareCircuitService is unavailable"),
+        listPorts: () => Effect.die("FirmwareCircuitService is unavailable"),
+        compileSketch: () => Effect.die("FirmwareCircuitService is unavailable"),
+        uploadSketch: () => Effect.die("FirmwareCircuitService is unavailable"),
+        serialStart: () => Effect.die("FirmwareCircuitService is unavailable"),
+        serialStop: () => Effect.die("FirmwareCircuitService is unavailable"),
+        serialStatus: () => Effect.die("FirmwareCircuitService is unavailable"),
+        toolchainStatus: () => Effect.die("FirmwareCircuitService is unavailable"),
       }));
       const review = yield* ReviewService.ReviewService;
       const vcsProvisioning = yield* VcsProvisioningService.VcsProvisioningService;
@@ -4265,6 +4274,15 @@ export const layerWsRpc = (
         [WS_METHODS.firmwareBoardSearch]: (input) => firmware.boardSearch(input),
         [WS_METHODS.firmwareBoardInstall]: (input) => firmware.boardInstall(input),
         [WS_METHODS.firmwareGenerateStep]: (input) => firmware.generateStep(input),
+        [WS_METHODS.firmwareLibrarySearch]: (input) => firmware.librarySearch(input),
+        [WS_METHODS.firmwareLibraryInstall]: (input) => firmware.libraryInstall(input),
+        [WS_METHODS.firmwarePortsList]: () => firmware.listPorts(),
+        [WS_METHODS.firmwareCompile]: (input) => firmware.compileSketch(input),
+        [WS_METHODS.firmwareUpload]: (input) => firmware.uploadSketch(input),
+        [WS_METHODS.firmwareSerialStart]: (input) => firmware.serialStart(input),
+        [WS_METHODS.firmwareSerialStop]: (input) => firmware.serialStop(input),
+        [WS_METHODS.firmwareSerialStatus]: (input) => firmware.serialStatus(input),
+        [WS_METHODS.firmwareToolchainStatus]: () => firmware.toolchainStatus(),
         [WS_METHODS.gitPreparePullRequestThread]: (input) =>
           (input.mode === "local"
             ? assertCheckoutIdle("GitWorkflowService.preparePullRequestThread", input.cwd)

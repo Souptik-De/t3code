@@ -1,9 +1,12 @@
 import { T, useGT } from "gt-react";
+import { CircuitBoard, Maximize2, Minus, Plus, X } from "lucide-react";
 import { useEffect, useRef, useState, memo } from "react";
 
 import "@wokwi/elements";
 
+import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
+import { Switch } from "~/components/ui/switch";
 import { useStableCallback } from "~/hooks/useStableCallback";
 import { cn } from "~/lib/utils";
 import {
@@ -17,6 +20,7 @@ import {
   KNOWN_PIN_OFFSETS,
   markWireCongestion,
   partCenter,
+  partLabel,
   resolveLabelCollisions,
   resolveWireColor,
   rotatePoint,
@@ -60,13 +64,20 @@ const WokwiPart = memo(function WokwiPart({
   onPinsLoaded,
   onHover,
   isSelected,
+  showPins,
   onPartMouseDown,
   onPartClick,
 }: {
   part: CircuitPart;
-  onPinsLoaded?: (partId: string, partType: string, pins: ElementPin[]) => void;
+  onPinsLoaded?: (
+    partId: string,
+    partType: string,
+    pins: ElementPin[],
+    size: { w: number; h: number },
+  ) => void;
   onHover?: (partId: string | null) => void;
   isSelected?: boolean;
+  showPins?: boolean;
   onPartMouseDown?: (event: React.MouseEvent, part: CircuitPart) => void;
   onPartClick?: (part: CircuitPart, event: React.MouseEvent) => void;
 }) {
@@ -109,8 +120,13 @@ const WokwiPart = memo(function WokwiPart({
       // oxlint-disable-next-line eslint/no-unmodified-loop-condition -- cancelled is set by the effect cleanup below
       for (let attempt = 0; attempt < 25 && !cancelled; attempt++) {
         if (el.pinInfo && el.pinInfo.length > 0) {
+          const fallback = getPartSize(part.type);
+          const size = {
+            w: el.offsetWidth || fallback.w,
+            h: el.offsetHeight || fallback.h,
+          };
           setLocalPins(el.pinInfo);
-          onPinsLoaded?.(part.id, part.type, el.pinInfo);
+          onPinsLoaded?.(part.id, part.type, el.pinInfo, size);
           break;
         }
         await new Promise((resolve) => setTimeout(resolve, 40));
@@ -146,13 +162,16 @@ const WokwiPart = memo(function WokwiPart({
       <div className="pointer-events-none absolute -bottom-5 left-1/2 -translate-x-1/2 font-mono text-2xs text-muted-foreground">
         {part.id}
       </div>
-      {localPins.map((pin) => (
-        <div
-          key={pin.name}
-          className="absolute size-2 -translate-x-1/2 -translate-y-1/2 rounded-full border border-foreground/40 bg-success"
-          style={{ left: pin.x, top: pin.y }}
-        />
-      ))}
+      {showPins
+        ? localPins.map((pin) => (
+            <div
+              key={pin.name}
+              aria-hidden
+              className="pointer-events-none absolute size-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary ring-2 ring-background"
+              style={{ left: pin.x, top: pin.y }}
+            />
+          ))
+        : null}
     </div>
   );
 });
@@ -354,9 +373,10 @@ const WireOverlay = memo(function WireOverlay({
             ) : null}
             <path
               d={wire.path}
+              data-wokwi-wire
               fill="none"
               stroke="transparent"
-              strokeWidth={12}
+              strokeWidth={14}
               style={{ pointerEvents: "stroke", cursor: "pointer" }}
               onMouseEnter={() => setHoveredWire(index)}
               onMouseLeave={() => setHoveredWire(null)}
@@ -376,6 +396,8 @@ export interface WokwiCircuitViewProps {
   readonly connections: readonly CircuitConnection[];
   readonly onMovePart: (partId: string, left: number, top: number) => void;
   readonly onSetWireColor: (from: string, to: string, color: string | null) => void;
+  /** A historical build step is on screen; inspect it without editing the live circuit. */
+  readonly readOnly?: boolean;
 }
 
 export function WokwiCircuitView({
@@ -383,12 +405,13 @@ export function WokwiCircuitView({
   connections,
   onMovePart,
   onSetWireColor,
+  readOnly = false,
 }: WokwiCircuitViewProps) {
   const gt = useGT();
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [partPins, setPartPins] = useState<
-    Record<string, { type: string; pins: readonly ElementPin[] }>
+    Record<string, { type: string; pins: readonly ElementPin[]; size?: { w: number; h: number } }>
   >({});
   const [hoveredPartId, setHoveredPartId] = useState<string | null>(null);
   const [selectedPartId, setSelectedPartId] = useState<string | null>(null);
@@ -429,11 +452,16 @@ export function WokwiCircuitView({
   const layoutKey = effectiveParts.map((part) => `${part.id}@${part.left},${part.top}`).join(";");
 
   const handlePinsLoaded = useStableCallback(
-    (partId: string, partType: string, pins: readonly ElementPin[]) => {
-      const sig = `${partType}|${pins.map((pin) => `${pin.name}:${pin.x},${pin.y}`).join(";")}`;
+    (
+      partId: string,
+      partType: string,
+      pins: readonly ElementPin[],
+      size: { w: number; h: number },
+    ) => {
+      const sig = `${partType}|${size.w}x${size.h}|${pins.map((pin) => `${pin.name}:${pin.x},${pin.y}`).join(";")}`;
       if (pinSigRef.current[partId] === sig) return;
       pinSigRef.current[partId] = sig;
-      setPartPins((prev) => ({ ...prev, [partId]: { type: partType, pins } }));
+      setPartPins((prev) => ({ ...prev, [partId]: { type: partType, pins, size } }));
     },
   );
 
@@ -462,23 +490,32 @@ export function WokwiCircuitView({
       const size = getPartSize(part.type);
       const left = part.left ?? 0;
       const top = part.top ?? 0;
-      const center = partCenter(part);
+      const entry = partPins[part.id];
+      // The Wokwi element sits at the wrapper's top-left, so its real size decides its center.
+      const live = entry?.type === part.type ? (entry.size ?? size) : size;
+      const center = { x: left + live.w / 2, y: top + live.h / 2 };
       map[part.id] = { cx: center.x, cy: center.y };
       const offsets = KNOWN_PIN_OFFSETS[part.type];
       if (offsets) {
+        const fallbackCenter = partCenter(part);
         for (const pinName of Object.keys(offsets)) {
           const pos = getFallbackPinPos(part.type, pinName, left, top);
           if (pos) {
-            const rotated = rotatePoint(pos.cx, pos.cy, center.x, center.y, part.rotate ?? 0);
+            const rotated = rotatePoint(
+              pos.cx,
+              pos.cy,
+              fallbackCenter.x,
+              fallbackCenter.y,
+              part.rotate ?? 0,
+            );
             map[`${part.id}:${pinName}`] = { cx: rotated.x, cy: rotated.y };
           }
         }
       }
-      const entry = partPins[part.id];
       if (entry && entry.type === part.type) {
         for (const pin of entry.pins) {
-          const relX = pin.x - size.w / 2;
-          const relY = pin.y - size.h / 2;
+          const relX = pin.x - live.w / 2;
+          const relY = pin.y - live.h / 2;
           const rad = ((part.rotate ?? 0) * Math.PI) / 180;
           const rotX = relX * Math.cos(rad) - relY * Math.sin(rad);
           const rotY = relX * Math.sin(rad) + relY * Math.cos(rad);
@@ -511,7 +548,7 @@ export function WokwiCircuitView({
   const handlePartMouseDown = (event: React.MouseEvent, part: CircuitPart) => {
     if (event.button !== 0) return;
     downPosRef.current = { x: event.clientX, y: event.clientY };
-    if (NO_BODY_DRAG_TYPES.has(part.type)) return;
+    if (readOnly || NO_BODY_DRAG_TYPES.has(part.type)) return;
     partDragRef.current = {
       id: part.id,
       mx: event.clientX,
@@ -547,7 +584,6 @@ export function WokwiCircuitView({
           Math.round(drag.origTop + (event.clientY - drag.my) / zoomRef.current),
         );
         setSelectedPartId(drag.id);
-        setPickerOpen(true);
       }
       partDragRef.current = null;
       setDragPos(null);
@@ -583,6 +619,9 @@ export function WokwiCircuitView({
   if (effectiveParts.length === 0) {
     return (
       <div className="flex min-h-48 flex-1 flex-col items-center justify-center gap-2 p-6 text-center">
+        <div className="mb-1 flex size-10 items-center justify-center rounded-lg border bg-muted/40 text-muted-foreground">
+          <CircuitBoard className="size-5" />
+        </div>
         <p className="text-sm font-medium">
           <T>No circuit yet</T>
         </p>
@@ -609,7 +648,15 @@ export function WokwiCircuitView({
         onMouseDown={(event) => {
           if (event.button !== 0 && event.button !== 1) return;
           downPosRef.current = { x: event.clientX, y: event.clientY };
-          if ((event.target as HTMLElement).closest("[data-wokwi-part]")) return;
+          const target = event.target as HTMLElement;
+          // Floating controls and the part/wire hit areas own their own clicks.
+          if (
+            target.closest("[data-wokwi-overlay]") ||
+            target.closest("[data-wokwi-part]") ||
+            target.closest("[data-wokwi-wire]")
+          ) {
+            return;
+          }
           setSelectedPartId(null);
           setSelectedWire(null);
           setPickerOpen(false);
@@ -633,7 +680,14 @@ export function WokwiCircuitView({
           zoomAt(event.clientX, event.clientY, zoom - event.deltaY * 0.001 * zoom);
         }}
         onDoubleClick={(event) => {
-          if ((event.target as HTMLElement).closest("[data-wokwi-part]")) return;
+          const target = event.target as HTMLElement;
+          if (
+            target.closest("[data-wokwi-part]") ||
+            target.closest("[data-wokwi-wire]") ||
+            target.closest("[data-wokwi-overlay]")
+          ) {
+            return;
+          }
           fitToView();
         }}
         role="img"
@@ -655,6 +709,11 @@ export function WokwiCircuitView({
                 onPinsLoaded={handlePinsLoaded}
                 onHover={setHoveredPartId}
                 isSelected={selectedPartId === part.id}
+                showPins={
+                  selectedPartId === part.id ||
+                  hoveredPartId === part.id.toLowerCase() ||
+                  pinNamesVisible[part.id] === true
+                }
                 onPartMouseDown={handlePartMouseDown}
                 onPartClick={(clicked, event) => {
                   if (wasDragClick(event.clientX, event.clientY)) return;
@@ -683,7 +742,7 @@ export function WokwiCircuitView({
                 connection ? { key, from: connection.from, to: connection.to } : null,
               );
               setSelectedPartId(null);
-              setPickerOpen(connection !== undefined);
+              setPickerOpen(!readOnly && connection !== undefined);
             }}
           />
           <PinNameLabels
@@ -702,48 +761,80 @@ export function WokwiCircuitView({
           />
         </div>
 
-        <div className="absolute right-3 bottom-3 flex items-center gap-1 rounded-md border bg-background/90 px-1.5 py-1 shadow-sm">
+        <div
+          data-wokwi-overlay
+          className="absolute right-3 bottom-3 flex items-center gap-0.5 rounded-lg border bg-background/95 p-0.5 shadow-sm backdrop-blur"
+        >
           <Button
-            size="xs"
+            size="icon-xs"
             variant="ghost"
-            onClick={() => setZoom((current) => Math.min(3, current + 0.2))}
-          >
-            +
-          </Button>
-          <span className="min-w-10 text-center font-mono text-xs">{Math.round(zoom * 100)}%</span>
-          <Button
-            size="xs"
-            variant="ghost"
+            aria-label={gt`Zoom out`}
             onClick={() => setZoom((current) => Math.max(0.2, current - 0.2))}
           >
-            −
+            <Minus />
           </Button>
+          <span className="min-w-9 text-center font-mono text-2xs text-muted-foreground tabular-nums">
+            {Math.round(zoom * 100)}%
+          </span>
           <Button
-            size="xs"
+            size="icon-xs"
+            variant="ghost"
+            aria-label={gt`Zoom in`}
+            onClick={() => setZoom((current) => Math.min(3, current + 0.2))}
+          >
+            <Plus />
+          </Button>
+          <div className="mx-0.5 h-4 w-px bg-border" aria-hidden />
+          <Button
+            size="icon-xs"
             variant="ghost"
             onClick={fitToView}
             aria-label={gt`Fit circuit to view`}
           >
-            ⤢
+            <Maximize2 />
           </Button>
         </div>
 
-        {pickerOpen && selectedWire !== null && selectedConnection !== undefined ? (
-          <div className="absolute bottom-3 left-3 w-56 rounded-lg border bg-background p-3 shadow-md">
-            <p className="mb-2 truncate font-mono text-xs">
-              {selectedConnection.from} → {selectedConnection.to}
-            </p>
+        {!readOnly && pickerOpen && selectedWire !== null && selectedConnection !== undefined ? (
+          <div
+            data-wokwi-overlay
+            className="absolute bottom-3 left-3 w-60 rounded-lg border bg-popover p-3 text-popover-foreground shadow-md"
+          >
+            <div className="mb-2 flex items-start justify-between gap-2">
+              <p className="min-w-0 truncate font-mono text-xs">
+                {selectedConnection.from} → {selectedConnection.to}
+              </p>
+              <Button
+                size="icon-tiny"
+                variant="ghost"
+                aria-label={gt`Close wire editor`}
+                onClick={() => {
+                  setSelectedWire(null);
+                  setPickerOpen(false);
+                }}
+              >
+                <X />
+              </Button>
+            </div>
             <div className="flex flex-wrap gap-1.5">
-              {WIRE_COLOR_CHOICES.map((color) => (
-                <button
-                  key={color}
-                  type="button"
-                  aria-label={gt`Wire color ${{ color }}`}
-                  className="size-5 rounded-full border"
-                  style={{ background: color }}
-                  onClick={() => onSetWireColor(selectedWire.from, selectedWire.to, color)}
-                />
-              ))}
+              {WIRE_COLOR_CHOICES.map((color) => {
+                const active =
+                  (selectedConnection.color ?? "").toLowerCase() === color.toLowerCase();
+                return (
+                  <button
+                    key={color}
+                    type="button"
+                    aria-label={gt`Wire color ${{ color }}`}
+                    aria-pressed={active}
+                    className={cn(
+                      "size-5 rounded-full border transition-transform hover:scale-110",
+                      active && "ring-2 ring-foreground ring-offset-1 ring-offset-popover",
+                    )}
+                    style={{ background: color }}
+                    onClick={() => onSetWireColor(selectedWire.from, selectedWire.to, color)}
+                  />
+                );
+              })}
             </div>
             <Button
               size="xs"
@@ -757,21 +848,44 @@ export function WokwiCircuitView({
         ) : null}
 
         {pickerOpen && selectedPart !== undefined && selectedWire === null ? (
-          <div className="absolute bottom-3 left-3 w-56 rounded-lg border bg-background p-3 shadow-md">
-            <p className="mb-2 truncate text-sm font-medium">{selectedPart.id}</p>
-            <p className="mb-2 text-xs text-muted-foreground">{selectedPart.type}</p>
-            <Button
-              size="xs"
-              variant="outline"
-              onClick={() =>
-                setPinNamesVisible((prev) => ({
-                  ...prev,
-                  [selectedPart.id]: !prev[selectedPart.id],
-                }))
-              }
-            >
-              <T>Pin names</T>: {pinNamesVisible[selectedPart.id] ? <T>On</T> : <T>Off</T>}
-            </Button>
+          <div
+            data-wokwi-overlay
+            className="absolute bottom-3 left-3 w-60 rounded-lg border bg-popover p-3 text-popover-foreground shadow-md"
+          >
+            <div className="mb-2 flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <p className="truncate font-mono text-xs">{selectedPart.id}</p>
+                <Badge size="sm" variant="secondary" className="mt-1">
+                  {partLabel(selectedPart.type)}
+                </Badge>
+              </div>
+              <Button
+                size="icon-tiny"
+                variant="ghost"
+                aria-label={gt`Close part editor`}
+                onClick={() => {
+                  setSelectedPartId(null);
+                  setPickerOpen(false);
+                }}
+              >
+                <X />
+              </Button>
+            </div>
+            <label className="flex items-center justify-between gap-2 text-xs">
+              <span>
+                <T>Pin names</T>
+              </span>
+              <Switch
+                size="sm"
+                checked={pinNamesVisible[selectedPart.id] === true}
+                onCheckedChange={(checked) =>
+                  setPinNamesVisible((prev) => ({
+                    ...prev,
+                    [selectedPart.id]: checked === true,
+                  }))
+                }
+              />
+            </label>
             {COLORABLE_PART_TYPES.has(selectedPart.type) ? (
               <p className="mt-2 text-xs text-muted-foreground">
                 <T>LED color comes from the part attrs; ask the agent to update it.</T>
@@ -780,10 +894,10 @@ export function WokwiCircuitView({
           </div>
         ) : null}
       </div>
-      <p className="border-t px-3 py-1.5 text-xs text-muted-foreground">
+      <p className="truncate border-t px-3 py-1.5 text-2xs text-muted-foreground">
         <T>
-          Drag empty space to pan, scroll to zoom, double-click to fit. Drag a part to move it.
-          Click a part for pin names or a wire to recolor it.
+          Drag empty space to pan, scroll to zoom, double-click empty space to fit. Click a part for
+          pin names or a wire to recolor it.
         </T>
       </p>
     </div>

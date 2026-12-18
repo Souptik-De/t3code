@@ -126,6 +126,54 @@ const handlers = {
       return yield* service.boardInstall(input);
     }),
   ),
+  firmware_library_search: McpToolAccess.reads((input) =>
+    Effect.gen(function* () {
+      const service = yield* FirmwareCircuitService.FirmwareCircuitService;
+      return yield* service.librarySearch(input);
+    }),
+  ),
+  firmware_library_install: McpToolAccess.writesEnvironment((input) =>
+    Effect.gen(function* () {
+      const service = yield* FirmwareCircuitService.FirmwareCircuitService;
+      return yield* service.libraryInstall(input);
+    }),
+  ),
+  firmware_ports_list: McpToolAccess.reads(() =>
+    Effect.gen(function* () {
+      const service = yield* FirmwareCircuitService.FirmwareCircuitService;
+      return yield* service.listPorts();
+    }),
+  ),
+  firmware_compile: McpToolAccess.writesEnvironment((input) =>
+    Effect.gen(function* () {
+      const service = yield* FirmwareCircuitService.FirmwareCircuitService;
+      return yield* service.compileSketch(input);
+    }),
+  ),
+  firmware_upload: McpToolAccess.writesEnvironment((input) =>
+    Effect.gen(function* () {
+      const service = yield* FirmwareCircuitService.FirmwareCircuitService;
+      return yield* service.uploadSketch(input);
+    }),
+  ),
+  firmware_serial_start: McpToolAccess.writesEnvironment((input) =>
+    Effect.gen(function* () {
+      const service = yield* FirmwareCircuitService.FirmwareCircuitService;
+      return yield* service.serialStart(input);
+    }),
+  ),
+  firmware_serial_stop: McpToolAccess.writesEnvironment((input) =>
+    Effect.gen(function* () {
+      const service = yield* FirmwareCircuitService.FirmwareCircuitService;
+      return yield* service.serialStop(input);
+    }),
+  ),
+  firmware_serial_status: McpToolAccess.reads((input) =>
+    Effect.gen(function* () {
+      const service = yield* FirmwareCircuitService.FirmwareCircuitService;
+      return yield* service.serialStatus(input);
+    }),
+  ),
 } satisfies McpToolAccess.Handlers<typeof FirmwareToolkit.tools>;
 
 export const layer = McpToolAccess.toLayer(FirmwareToolkit, handlers);

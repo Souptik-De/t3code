@@ -53,5 +53,53 @@ export function createFirmwareEnvironmentAtoms<R, E>(
       scheduler,
       concurrency,
     }),
+    librarySearch: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:firmware:library-search",
+      tag: WS_METHODS.firmwareLibrarySearch,
+    }),
+    libraryInstall: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:firmware:library-install",
+      tag: WS_METHODS.firmwareLibraryInstall,
+      scheduler,
+      concurrency,
+    }),
+    portsList: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:firmware:ports-list",
+      tag: WS_METHODS.firmwarePortsList,
+    }),
+    compileSketch: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:firmware:compile",
+      tag: WS_METHODS.firmwareCompile,
+      scheduler,
+      concurrency,
+    }),
+    uploadSketch: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:firmware:upload",
+      tag: WS_METHODS.firmwareUpload,
+      scheduler,
+      concurrency,
+    }),
+    serialStart: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:firmware:serial-start",
+      tag: WS_METHODS.firmwareSerialStart,
+      scheduler,
+      concurrency,
+    }),
+    serialStop: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:firmware:serial-stop",
+      tag: WS_METHODS.firmwareSerialStop,
+      scheduler,
+      concurrency,
+    }),
+    serialStatus: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:firmware:serial-status",
+      tag: WS_METHODS.firmwareSerialStatus,
+    }),
+    toolchainStatus: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:firmware:toolchain-status",
+      tag: WS_METHODS.firmwareToolchainStatus,
+      staleTimeMs: 60_000,
+      idleTtlMs: 0,
+    }),
   };
 }

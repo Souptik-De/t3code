@@ -124,7 +124,20 @@ import {
   FirmwareCircuitResult,
   FirmwareCircuitThreadInput,
   FirmwareGenerateStepInput,
+  FirmwareLibraryInstallInput,
+  FirmwareLibraryInstallResult,
+  FirmwareLibrarySearchInput,
+  FirmwareLibrarySearchResult,
+  FirmwarePortsResult,
+  FirmwareCompileInput,
+  FirmwareUploadInput,
+  FirmwareCommandResult,
+  FirmwareSerialStartInput,
+  FirmwareSerialStopInput,
+  FirmwareSerialStatusInput,
+  FirmwareSerialStatus,
   FirmwareServiceError,
+  FirmwareToolchainStatus,
 } from "./firmware.ts";
 import {
   WorkspaceFoldersError,
@@ -611,6 +624,15 @@ export const WS_METHODS = {
   firmwareBoardSearch: "firmware.boardSearch",
   firmwareBoardInstall: "firmware.boardInstall",
   firmwareGenerateStep: "firmware.generateStep",
+  firmwareLibrarySearch: "firmware.librarySearch",
+  firmwareLibraryInstall: "firmware.libraryInstall",
+  firmwarePortsList: "firmware.portsList",
+  firmwareCompile: "firmware.compile",
+  firmwareUpload: "firmware.upload",
+  firmwareSerialStart: "firmware.serialStart",
+  firmwareSerialStop: "firmware.serialStop",
+  firmwareSerialStatus: "firmware.serialStatus",
+  firmwareToolchainStatus: "firmware.toolchainStatus",
 
   reviewGetBranchCommits: "review.getBranchCommits",
   reviewGetDiffPreview: "review.getDiffPreview",
@@ -2150,6 +2172,60 @@ const WsFirmwareGenerateStepRpc = Rpc.make(WS_METHODS.firmwareGenerateStep, {
   error: firmwareRpcError,
 });
 
+const WsFirmwareLibrarySearchRpc = Rpc.make(WS_METHODS.firmwareLibrarySearch, {
+  payload: FirmwareLibrarySearchInput,
+  success: FirmwareLibrarySearchResult,
+  error: firmwareRpcError,
+});
+
+const WsFirmwareLibraryInstallRpc = Rpc.make(WS_METHODS.firmwareLibraryInstall, {
+  payload: FirmwareLibraryInstallInput,
+  success: FirmwareLibraryInstallResult,
+  error: firmwareRpcError,
+});
+
+const WsFirmwarePortsListRpc = Rpc.make(WS_METHODS.firmwarePortsList, {
+  payload: Schema.Struct({}),
+  success: FirmwarePortsResult,
+  error: firmwareRpcError,
+});
+
+const WsFirmwareCompileRpc = Rpc.make(WS_METHODS.firmwareCompile, {
+  payload: FirmwareCompileInput,
+  success: FirmwareCommandResult,
+  error: firmwareRpcError,
+});
+
+const WsFirmwareUploadRpc = Rpc.make(WS_METHODS.firmwareUpload, {
+  payload: FirmwareUploadInput,
+  success: FirmwareCommandResult,
+  error: firmwareRpcError,
+});
+
+const WsFirmwareSerialStartRpc = Rpc.make(WS_METHODS.firmwareSerialStart, {
+  payload: FirmwareSerialStartInput,
+  success: FirmwareSerialStatus,
+  error: firmwareRpcError,
+});
+
+const WsFirmwareSerialStopRpc = Rpc.make(WS_METHODS.firmwareSerialStop, {
+  payload: FirmwareSerialStopInput,
+  success: FirmwareSerialStatus,
+  error: firmwareRpcError,
+});
+
+const WsFirmwareSerialStatusRpc = Rpc.make(WS_METHODS.firmwareSerialStatus, {
+  payload: FirmwareSerialStatusInput,
+  success: FirmwareSerialStatus,
+  error: firmwareRpcError,
+});
+
+const WsFirmwareToolchainStatusRpc = Rpc.make(WS_METHODS.firmwareToolchainStatus, {
+  payload: Schema.Struct({}),
+  success: FirmwareToolchainStatus,
+  error: firmwareRpcError,
+});
+
 const WsVcsListRefsRpc = Rpc.make(WS_METHODS.vcsListRefs, {
   payload: VcsListRefsInput,
   success: VcsListRefsResult,
@@ -2985,6 +3061,15 @@ export const WsRpcGroup = RpcGroup.make(
   WsFirmwareBoardSearchRpc,
   WsFirmwareBoardInstallRpc,
   WsFirmwareGenerateStepRpc,
+  WsFirmwareLibrarySearchRpc,
+  WsFirmwareLibraryInstallRpc,
+  WsFirmwarePortsListRpc,
+  WsFirmwareCompileRpc,
+  WsFirmwareUploadRpc,
+  WsFirmwareSerialStartRpc,
+  WsFirmwareSerialStopRpc,
+  WsFirmwareSerialStatusRpc,
+  WsFirmwareToolchainStatusRpc,
   WsVcsListRefsRpc,
   WsVcsCreateWorktreeRpc,
   WsVcsRemoveWorktreeRpc,

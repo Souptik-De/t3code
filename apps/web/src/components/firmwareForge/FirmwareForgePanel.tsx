@@ -1,4 +1,5 @@
-import { T, useGT } from "gt-react";
+import { T, useGT, Var } from "gt-react";
+import { BookOpen, Cable, CircuitBoard, Cpu, History, Info, X } from "lucide-react";
 import { useEffect, useEffectEvent, useState } from "react";
 
 import {
@@ -10,18 +11,21 @@ import type { EnvironmentId, FirmwareBoard, ModelSelection, ThreadId } from "@t3
 import { ProviderInstanceId } from "@t3tools/contracts";
 
 import { m } from "~/i18n/messages";
+import { Alert, AlertDescription, AlertTitle } from "~/components/ui/alert";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
+import { Toggle, ToggleGroup } from "~/components/ui/toggle-group";
+import { useStableCallback } from "~/hooks/useStableCallback";
 import { useEnvironmentProviders } from "~/state/environments";
 import { useAtomCommand } from "~/state/use-atom-command";
-import { firmwareEnvironment, useFirmwareCircuit } from "~/state/firmware";
+import { firmwareEnvironment, useFirmwareCircuit, useFirmwareToolchain } from "~/state/firmware";
 import { WokwiCircuitView } from "./WokwiCircuitView";
 import { circuitAtStep, stepTitleForDisplay } from "./stepHistory";
 
-type Tab = "schematic" | "boards" | "serial";
+type Tab = "schematic" | "boards" | "libraries" | "serial";
 
-const TABS = ["schematic", "boards", "serial"] as const satisfies readonly Tab[];
+const TABS = ["schematic", "boards", "libraries", "serial"] as const satisfies readonly Tab[];
 
 const MODEL_STORAGE_KEY = "t3code:firmware:generate-model";
 
@@ -36,6 +40,24 @@ function readStoredModel(): ModelSelection | null {
   } catch {
     return null;
   }
+}
+
+/** Agents often set the board field without adding a part; render it so board pins resolve. */
+function withBoardPart(
+  circuit: ReturnType<typeof circuitAtStep>,
+): ReturnType<typeof circuitAtStep> {
+  if (!circuit.board || circuit.parts.some((part) => part.id.toLowerCase() === "board")) {
+    return circuit;
+  }
+  const name = circuit.board.toLowerCase();
+  const type = name.includes("esp32")
+    ? "wokwi-esp32-devkit-v1"
+    : name.includes("nano")
+      ? "wokwi-arduino-nano"
+      : name.includes("mega")
+        ? "wokwi-arduino-mega"
+        : "wokwi-arduino-uno";
+  return { ...circuit, parts: [{ id: "board", type, left: 40, top: 120 }, ...circuit.parts] };
 }
 
 /**
@@ -59,7 +81,8 @@ export function FirmwareForgePanel({
   const [model, setModel] = useState<ModelSelection | null>(() => readStoredModel());
   const [selectedStep, setSelectedStep] = useState<number | null>(null);
   const { circuit, error: circuitError } = useFirmwareCircuit(environmentId, threadId);
-  const displayedCircuit = circuitAtStep(circuit, selectedStep);
+  const toolchain = useFirmwareToolchain(environmentId);
+  const displayedCircuit = withBoardPart(circuitAtStep(circuit, selectedStep));
 
   const applyOps = useAtomCommand(firmwareEnvironment.applyOps, { reportFailure: false });
   const clearCircuit = useAtomCommand(firmwareEnvironment.clearCircuit, { reportFailure: false });
@@ -106,36 +129,76 @@ export function FirmwareForgePanel({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="px-4 pt-4 pb-3">
-        <div className="flex items-start justify-between gap-2">
-          <div>
-            <h2 className="text-base font-semibold">FirmwareForge</h2>
-            <p className="mt-1 text-xs text-muted-foreground">
-              <T>Build a circuit with the agent, step by step, and watch it appear here.</T>
-            </p>
-          </div>
-          <Button size="xs" variant="ghost" onClick={onClose} aria-label={gt`Close FirmwareForge`}>
-            ✕
-          </Button>
-        </div>
-        <div className="mt-3 flex flex-wrap gap-1">
+      <div className="flex items-center gap-2 px-3 pt-3 pb-2">
+        <ToggleGroup
+          aria-label={gt`FirmwareForge sections`}
+          variant="segmented"
+          className="max-w-full"
+          value={[tab]}
+          onValueChange={(next) => {
+            const value = next[0];
+            if (value !== undefined && (TABS as readonly string[]).includes(value)) {
+              setTab(value as Tab);
+            }
+          }}
+        >
           {TABS.map((id) => (
-            <Button
-              key={id}
-              size="xs"
-              variant={tab === id ? "secondary" : "ghost"}
-              aria-pressed={tab === id}
-              onClick={() => setTab(id)}
-            >
+            <Toggle key={id} value={id}>
+              {id === "schematic" ? <CircuitBoard /> : null}
+              {id === "boards" ? <Cpu /> : null}
+              {id === "libraries" ? <BookOpen /> : null}
+              {id === "serial" ? <Cable /> : null}
               {id === "schematic" ? <T>Schematic</T> : null}
               {id === "boards" ? <T>Boards</T> : null}
+              {id === "libraries" ? <T>Libraries</T> : null}
               {id === "serial" ? <T>Serial</T> : null}
-            </Button>
+            </Toggle>
           ))}
-        </div>
+        </ToggleGroup>
+        <Button
+          size="icon-xs"
+          variant="ghost"
+          className="ms-auto"
+          onClick={onClose}
+          aria-label={gt`Close FirmwareForge`}
+        >
+          <X />
+        </Button>
       </div>
 
       <div className="flex min-h-0 flex-1 flex-col border-t">
+        {toolchain?.arduinoCliAvailable === false ? (
+          <Alert variant="warning" size="compact" className="m-3 mb-0">
+            <Info />
+            <AlertTitle>
+              <T>Arduino CLI not found</T>
+            </AlertTitle>
+            <AlertDescription>
+              <p>
+                <T>
+                  Install arduino-cli on the server host to use boards, libraries, compile/upload
+                  and the serial monitor.
+                </T>
+              </p>
+              {toolchain.arduinoIdeDetected && toolchain.arduinoIdePath ? (
+                <p>
+                  <T>
+                    Arduino IDE was found at <Var>{toolchain.arduinoIdePath}</Var>, and arduino-cli
+                    reuses its board packages and libraries.
+                  </T>
+                </p>
+              ) : null}
+              <a
+                className="underline underline-offset-2"
+                href="https://arduino.github.io/arduino-cli/latest/installation/"
+                target="_blank"
+                rel="noreferrer"
+              >
+                <T>Install arduino-cli</T>
+              </a>
+            </AlertDescription>
+          </Alert>
+        ) : null}
         {circuitError ? <p className="px-4 pt-3 text-xs text-destructive">{circuitError}</p> : null}
         {actionError ? <p className="px-4 pt-3 text-xs text-destructive">{actionError}</p> : null}
 
@@ -159,7 +222,25 @@ export function FirmwareForgePanel({
                   },
                 });
               }}
+              readOnly={selectedStep !== null}
             />
+            {selectedStep !== null && circuit.steps[selectedStep] ? (
+              <div className="flex items-center gap-2 border-t bg-muted/30 px-3 py-1.5 text-xs">
+                <History className="size-3.5 shrink-0 text-muted-foreground" />
+                <span className="min-w-0 truncate">
+                  <T>Viewing step</T> {selectedStep + 1}/{circuit.steps.length}:{" "}
+                  {stepTitleForDisplay(circuit.steps[selectedStep].title)}
+                </span>
+                <Button
+                  size="xs"
+                  variant="ghost"
+                  className="ms-auto shrink-0"
+                  onClick={() => setSelectedStep(null)}
+                >
+                  <T>Back to final</T>
+                </Button>
+              </div>
+            ) : null}
             <ol
               aria-label={gt`Circuit build steps`}
               className="flex shrink-0 gap-1 overflow-x-auto border-t p-2"
@@ -277,17 +358,12 @@ export function FirmwareForgePanel({
           <BoardsTab environmentId={environmentId} onError={setActionError} />
         ) : null}
 
+        {tab === "libraries" ? (
+          <LibrariesTab environmentId={environmentId} onError={setActionError} />
+        ) : null}
+
         {tab === "serial" ? (
-          <div className="flex min-h-0 flex-1 items-center justify-center p-6">
-            <div className="max-w-sm text-center">
-              <p className="font-medium">
-                <T>No serial device is connected.</T>
-              </p>
-              <p className="mt-2 text-xs text-muted-foreground">
-                <T>This panel does not currently connect to serial devices.</T>
-              </p>
-            </div>
-          </div>
+          <SerialTab environmentId={environmentId} onError={setActionError} />
         ) : null}
       </div>
     </div>
@@ -422,6 +498,307 @@ function BoardsTab({
           </Button>
         </div>
       ))}
+    </div>
+  );
+}
+function LibrariesTab({
+  environmentId,
+  onError,
+}: {
+  readonly environmentId: EnvironmentId;
+  readonly onError: (message: string | null) => void;
+}) {
+  const gt = useGT();
+  const search = useAtomCommand(firmwareEnvironment.librarySearch, { reportFailure: false });
+  const install = useAtomCommand(firmwareEnvironment.libraryInstall, { reportFailure: false });
+  const [query, setQuery] = useState("");
+  const [ran, setRan] = useState(false);
+  const [available, setAvailable] = useState<boolean | null>(null);
+  const [libraries, setLibraries] = useState<
+    ReadonlyArray<{
+      readonly name: string;
+      readonly author?: string | undefined;
+      readonly sentence?: string | undefined;
+      readonly latest?: string | undefined;
+      readonly installed?: string | undefined;
+    }>
+  >([]);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const runSearch = async (text: string) => {
+    const q = text.trim();
+    if (!q) {
+      setLibraries([]);
+      setRan(false);
+      return;
+    }
+    const result = await search({ environmentId, input: { query: q } });
+    if (result._tag === "Failure") {
+      if (!isAtomCommandInterrupted(result)) {
+        onError(thrownErrorMessage(squashAtomCommandFailure(result), m) ?? gt`An error occurred.`);
+      }
+      return;
+    }
+    setRan(true);
+    setAvailable(result.value.available);
+    setLibraries(result.value.libraries);
+    setNotice(result.value.error ?? null);
+  };
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4">
+      <p className="text-xs text-muted-foreground">
+        <T>Search and install Arduino libraries through arduino-cli on the server host.</T>
+      </p>
+      <div className="flex gap-2">
+        <Input
+          aria-label={gt`Search Arduino libraries`}
+          placeholder={gt`Search libraries…`}
+          value={query}
+          onChange={(event) => setQuery(event.currentTarget.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") void runSearch(query);
+          }}
+        />
+        <Button size="sm" variant="outline" onClick={() => void runSearch(query)}>
+          <T>Search</T>
+        </Button>
+      </div>
+      {available === false ? (
+        <p className="text-xs text-muted-foreground">
+          <T>
+            arduino-cli is not available on the server host, so library search and install are
+            unavailable here.
+          </T>
+        </p>
+      ) : null}
+      {notice && available ? <p className="text-xs text-muted-foreground">{notice}</p> : null}
+      {ran && available && libraries.length === 0 ? (
+        <p className="text-xs text-muted-foreground">
+          <T>No libraries match this search.</T>
+        </p>
+      ) : null}
+      {libraries.map((lib) => (
+        <div
+          key={lib.name}
+          className="flex items-center justify-between gap-2 rounded-md border p-2"
+        >
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <span className="truncate text-sm">{lib.name}</span>
+              {lib.installed ? (
+                <Badge variant="success">
+                  <T>Installed</T>
+                </Badge>
+              ) : null}
+            </div>
+            <p className="truncate text-xs text-muted-foreground">
+              {lib.author ? `${lib.author} · ` : ""}
+              {lib.latest ? `v${lib.latest}` : ""}
+              {lib.sentence ? ` · ${lib.sentence}` : ""}
+            </p>
+          </div>
+          <Button
+            size="xs"
+            variant="outline"
+            disabled={busyId !== null}
+            onClick={async () => {
+              setBusyId(lib.name);
+              setNotice(null);
+              const result = await install({ environmentId, input: { name: lib.name } });
+              setBusyId(null);
+              if (result._tag === "Failure") {
+                if (!isAtomCommandInterrupted(result))
+                  onError(
+                    thrownErrorMessage(squashAtomCommandFailure(result), m) ??
+                      gt`An error occurred.`,
+                  );
+                return;
+              }
+              setNotice(result.value.output);
+              void runSearch(query);
+            }}
+          >
+            {busyId === lib.name ? (
+              <T>Installing…</T>
+            ) : lib.installed ? (
+              <T>Reinstall</T>
+            ) : (
+              <T>Install</T>
+            )}
+          </Button>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function SerialTab({
+  environmentId,
+  onError,
+}: {
+  readonly environmentId: EnvironmentId;
+  readonly onError: (message: string | null) => void;
+}) {
+  const gt = useGT();
+  const listPorts = useAtomCommand(firmwareEnvironment.portsList, { reportFailure: false });
+  const start = useAtomCommand(firmwareEnvironment.serialStart, { reportFailure: false });
+  const stop = useAtomCommand(firmwareEnvironment.serialStop, { reportFailure: false });
+  const readStatus = useAtomCommand(firmwareEnvironment.serialStatus, { reportFailure: false });
+  const [ports, setPorts] = useState<
+    ReadonlyArray<{
+      readonly address: string;
+      readonly label?: string | undefined;
+      readonly boardName?: string | undefined;
+      readonly boardFqbn?: string | undefined;
+      readonly protocol?: string | undefined;
+    }>
+  >([]);
+  const [portsAvailable, setPortsAvailable] = useState<boolean | null>(null);
+  const [selectedPort, setSelectedPort] = useState("");
+  const [baud, setBaud] = useState("115200");
+  const [status, setStatus] = useState<{
+    readonly running: boolean;
+    readonly port?: string | undefined;
+    readonly baud?: number | undefined;
+    readonly lines: readonly string[];
+    readonly error?: string | undefined;
+  } | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const refreshPorts = async () => {
+    const result = await listPorts({ environmentId, input: {} });
+    if (result._tag === "Failure") {
+      if (!isAtomCommandInterrupted(result))
+        onError(thrownErrorMessage(squashAtomCommandFailure(result), m) ?? gt`An error occurred.`);
+      return;
+    }
+    setPortsAvailable(result.value.available);
+    setPorts(result.value.ports);
+    setNotice(result.value.error ?? null);
+    if (!selectedPort && result.value.ports[0]) setSelectedPort(result.value.ports[0].address);
+  };
+
+  const refreshStatus = useStableCallback(async (port?: string) => {
+    const result = await readStatus({ environmentId, input: port ? { port } : {} });
+    if (result._tag === "Failure") return;
+    setStatus(result.value);
+  });
+
+  const refreshOnMount = useEffectEvent(() => {
+    void refreshPorts();
+    void refreshStatus();
+  });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- loads real ports/status when the serial tab mounts
+  useEffect(() => {
+    // oxlint-disable-next-line react/set-state-in-effect -- reads host state once on mount; this effect only syncs external data
+    refreshOnMount();
+  }, []);
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- polls real serial output while the monitor is running
+  useEffect(() => {
+    if (!status?.running) return;
+    const id = window.setInterval(() => {
+      void refreshStatus(status.port);
+    }, 1500);
+    return () => window.clearInterval(id);
+  }, [status?.running, status?.port, refreshStatus]);
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4">
+      <p className="text-xs text-muted-foreground">
+        <T>
+          Real serial monitor via arduino-cli on the server host. No data is shown unless a device
+          is connected and the monitor is started.
+        </T>
+      </p>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button size="xs" variant="outline" onClick={() => void refreshPorts()}>
+          <T>Refresh ports</T>
+        </Button>
+        <select
+          aria-label={gt`Serial port`}
+          className="h-8 min-w-0 flex-1 rounded-md border bg-background px-2 text-xs"
+          value={selectedPort}
+          onChange={(e) => setSelectedPort(e.currentTarget.value)}
+        >
+          <option value="">{gt`Select a port`}</option>
+          {ports.map((p) => (
+            <option key={p.address} value={p.address}>
+              {p.address}
+              {p.boardName ? ` · ${p.boardName}` : p.label ? ` · ${p.label}` : ""}
+            </option>
+          ))}
+        </select>
+        <Input
+          aria-label={gt`Baud rate`}
+          className="w-24"
+          value={baud}
+          onChange={(e) => setBaud(e.currentTarget.value)}
+        />
+        {status?.running ? (
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={async () => {
+              const result = await stop({
+                environmentId,
+                input: status.port ? { port: status.port } : {},
+              });
+              if (result._tag === "Success") setStatus(result.value);
+            }}
+          >
+            <T>Stop</T>
+          </Button>
+        ) : (
+          <Button
+            size="sm"
+            disabled={!selectedPort}
+            onClick={async () => {
+              const baudNum = Number(baud) || 115200;
+              const result = await start({
+                environmentId,
+                input: { port: selectedPort, baud: baudNum },
+              });
+              if (result._tag === "Failure") {
+                if (!isAtomCommandInterrupted(result))
+                  onError(
+                    thrownErrorMessage(squashAtomCommandFailure(result), m) ??
+                      gt`An error occurred.`,
+                  );
+                return;
+              }
+              setStatus(result.value);
+            }}
+          >
+            <T>Start monitor</T>
+          </Button>
+        )}
+      </div>
+      {portsAvailable === false ? (
+        <p className="text-xs text-muted-foreground">
+          <T>
+            arduino-cli is not available on the server host, so port detection and serial monitor
+            are unavailable here.
+          </T>
+        </p>
+      ) : null}
+      {notice ? <p className="text-xs text-muted-foreground">{notice}</p> : null}
+      {status?.error ? <p className="text-xs text-destructive">{status.error}</p> : null}
+      <div className="min-h-40 flex-1 overflow-auto rounded-md border bg-background p-3 font-mono text-xs">
+        {status?.lines?.length ? (
+          <pre className="whitespace-pre-wrap">{status.lines.join("\n")}</pre>
+        ) : (
+          <p className="text-muted-foreground">
+            {status?.running ? (
+              <T>Monitor is running. Output will appear here when the device sends data.</T>
+            ) : (
+              <T>No serial output. Start a monitor for a connected device to see real output.</T>
+            )}
+          </p>
+        )}
+      </div>
     </div>
   );
 }
