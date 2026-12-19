@@ -10,13 +10,17 @@ import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as Path from "effect/Path";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 
+import { fromJsonStringPretty } from "@t3tools/shared/schemaJson";
 import {
   emptyFirmwareCircuit,
+  FirmwareCircuit,
   FirmwareCircuitApplyInput,
   FirmwareCircuitOp,
   FirmwareCircuitResult,
@@ -47,6 +51,7 @@ import {
   type FirmwareUploadInput,
 } from "@t3tools/contracts";
 
+import * as ServerConfig from "../config.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as TextGeneration from "../textGeneration/TextGeneration.ts";
@@ -318,6 +323,9 @@ const firstExistingPath = (candidates: ReadonlyArray<string>): string | undefine
   });
 
 const make = Effect.gen(function* () {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const { baseDir } = yield* ServerConfig.ServerConfig;
   const circuits = yield* Ref.make(new Map<ThreadId, FirmwareCircuitType>());
   const processRunner = yield* ProcessRunner.ProcessRunner;
   const settingsService = yield* ServerSettings.ServerSettingsService;
@@ -351,13 +359,36 @@ const make = Effect.gen(function* () {
     ...(monitor?.error ? { error: monitor.error } : {}),
   });
 
-  const getOrEmpty = (threadId: ThreadId) =>
-    Ref.get(circuits).pipe(
-      Effect.map((map) => map.get(threadId) ?? emptyFirmwareCircuit(threadId)),
+  const circuitPath = (threadId: ThreadId) =>
+    path.join(baseDir, "firmware", threadId, "circuit.json");
+
+  const decodeCircuit = Schema.decodeUnknownEffect(Schema.fromJsonString(FirmwareCircuit));
+  const encodeCircuit = Schema.encodeEffect(fromJsonStringPretty(FirmwareCircuit));
+
+  const loadCircuit = (threadId: ThreadId) =>
+    fs.readFileString(circuitPath(threadId)).pipe(
+      Effect.flatMap(decodeCircuit),
+      Effect.orElseSucceed(() => emptyFirmwareCircuit(threadId)),
     );
 
-  const store = (circuit: FirmwareCircuitType) =>
+  const cacheCircuit = (circuit: FirmwareCircuitType) =>
     Ref.update(circuits, (map) => new Map(map).set(circuit.threadId, circuit));
+
+  const getOrEmpty = Effect.fn("FirmwareCircuitService.getOrEmpty")(function* (threadId: ThreadId) {
+    const cached = (yield* Ref.get(circuits)).get(threadId);
+    if (cached !== undefined) return cached;
+    const loaded = yield* loadCircuit(threadId);
+    yield* cacheCircuit(loaded);
+    return loaded;
+  });
+
+  const store = Effect.fn("FirmwareCircuitService.store")(function* (circuit: FirmwareCircuitType) {
+    const file = circuitPath(circuit.threadId);
+    yield* fs.makeDirectory(path.dirname(file), { recursive: true });
+    const contents = yield* encodeCircuit(circuit);
+    yield* fs.writeFileString(file, contents);
+    yield* cacheCircuit(circuit);
+  });
 
   const runArduinoCli = (args: ReadonlyArray<string>, timeoutMs: number) =>
     processRunner.run({
