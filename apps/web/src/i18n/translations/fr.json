@@ -13062,6 +13062,8 @@
   "916058192cbe4448": "Rechercher des cartes ou plateformes…",
   "1c4db6af9216fe6a": "Rechercher des bibliothèques Arduino",
   "52998589ec7ffad5": "Rechercher des bibliothèques…",
+  "ce868cf7be83c5fa": "Failed to read the selected .zip file.",
+  "245f55e34f5f9ddf": "The selected .zip file is too large (max ~8 MB).",
   "b7c43157c64ad583": "Port série",
   "850e294d39b16d71": "Sélectionner un port",
   "39d88524456ef6f5": "Débit en bauds",
@@ -13091,6 +13093,22 @@
   "0ee16de5e8303323": "Effacer le circuit",
   "3ecd19dc6e42ca4f": "Recherche en direct via arduino-cli sur l?h?te du serveur. Les installations s?y ex?cutent et peuvent prendre quelques minutes.",
   "d05f56d2129e990b": "Rechercher",
+  "f207560eef7a6e83": "Import…",
+  "7d82e657e51247e9": "Import from Arduino IDE",
+  "00a08a9490f62c4d": "Arduino IDE configuration detected.",
+  "2ccb15dce6033fee": "IDE:",
+  "9ef0e58664534ebb": "Data folder:",
+  "b3daf4160006f93a": "Sketchbook:",
+  "5f0ad43f7b5baac9": [
+    "Imported ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " board manager URL(s)."
+  ],
+  "8ee808017f6fd624": "No new board manager URLs to import.",
+  "732ea7cf1c004a7a": "No Arduino IDE installation or folders were found on the server host.",
   "02ba3506504d904a": "arduino-cli n?est pas disponible sur l?h?te du serveur ; la recherche et l?installation de cartes sont donc indisponibles ici. Installez arduino-cli sur cet h?te puis relancez la recherche.",
   "799e3d5e1977afe6": "Aucune carte ne correspond à cette recherche.",
   "5c174688fdb31c00": "Installé",
@@ -13098,6 +13116,7 @@
   "6b1da89bf7daab6e": "Mettre ? jour",
   "b848773fd942cc02": "Installer",
   "249d04182f78f982": "Recherchez et installez des bibliothèques Arduino via arduino-cli sur l'hôte du serveur.",
+  "990aaff2689b3e45": "Install from .zip",
   "e0a76cdf90cd2d8c": "arduino-cli n'est pas disponible sur l'hôte du serveur ; la recherche et l'installation de bibliothèques ne sont pas disponibles ici.",
   "03e7a0e9a909cfba": "Aucune bibliothèque ne correspond à cette recherche.",
   "ff280b5689b03eb6": "Réinstaller",
@@ -16527,7 +16546,6 @@
   ],
   "2860d54cde04d33f": "Import des cookies",
   "81149d282e60295a": "Cela peut prendre un moment.",
-  "f207560eef7a6e83": "Import…",
   "cc8e87df9bd2d18f": [
     "Vérification de ",
     {

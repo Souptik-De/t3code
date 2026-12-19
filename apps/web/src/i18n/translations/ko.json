@@ -12292,6 +12292,8 @@
   "916058192cbe4448": "보드 또는 플랫폼 검색…",
   "1c4db6af9216fe6a": "Arduino 라이브러리 검색",
   "52998589ec7ffad5": "라이브러리 검색…",
+  "ce868cf7be83c5fa": "Failed to read the selected .zip file.",
+  "245f55e34f5f9ddf": "The selected .zip file is too large (max ~8 MB).",
   "b7c43157c64ad583": "시리얼 포트",
   "850e294d39b16d71": "포트 선택",
   "39d88524456ef6f5": "보드레이트",
@@ -12321,6 +12323,22 @@
   "0ee16de5e8303323": "?? ???",
   "3ecd19dc6e42ca4f": "?? ???? arduino-cli? ??? ??????. ??? ?? ????? ???? ? ? ?? ? ????.",
   "d05f56d2129e990b": "??",
+  "f207560eef7a6e83": "가져오는 중…",
+  "7d82e657e51247e9": "Import from Arduino IDE",
+  "00a08a9490f62c4d": "Arduino IDE configuration detected.",
+  "2ccb15dce6033fee": "IDE:",
+  "9ef0e58664534ebb": "Data folder:",
+  "b3daf4160006f93a": "Sketchbook:",
+  "5f0ad43f7b5baac9": [
+    "Imported ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " board manager URL(s)."
+  ],
+  "8ee808017f6fd624": "No new board manager URLs to import.",
+  "732ea7cf1c004a7a": "No Arduino IDE installation or folders were found on the server host.",
   "02ba3506504d904a": "?? ????? arduino-cli? ??? ? ?? ???? ??? ????? ??? ? ????. ?? ???? arduino-cli? ??? ? ?? ?????.",
   "799e3d5e1977afe6": "검색과 일치하는 보드가 없습니다.",
   "5c174688fdb31c00": "설치됨",
@@ -12328,6 +12346,7 @@
   "6b1da89bf7daab6e": "????",
   "b848773fd942cc02": "설치",
   "249d04182f78f982": "서버의 arduino-cli로 Arduino 라이브러리를 검색하고 설치합니다.",
+  "990aaff2689b3e45": "Install from .zip",
   "e0a76cdf90cd2d8c": "서버에서 arduino-cli를 사용할 수 없어 라이브러리 검색과 설치를 여기서 사용할 수 없습니다.",
   "03e7a0e9a909cfba": "이 검색과 일치하는 라이브러리가 없습니다.",
   "ff280b5689b03eb6": "다시 설치",
@@ -15552,7 +15571,6 @@
   ],
   "2860d54cde04d33f": "쿠키 가져오는 중",
   "81149d282e60295a": "잠시 걸릴 수 있습니다.",
-  "f207560eef7a6e83": "가져오는 중…",
   "cc8e87df9bd2d18f": [
     {
       "i": 1,

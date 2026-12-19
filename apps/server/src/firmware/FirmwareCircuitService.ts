@@ -10,6 +10,7 @@ import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
@@ -32,9 +33,11 @@ import {
   type FirmwareCircuit as FirmwareCircuitType,
   type FirmwareCommandResult,
   type FirmwareCompileInput,
+  type FirmwareIdeImportResult,
   type FirmwareLibrary,
   type FirmwareLibraryInstallInput,
   type FirmwareLibraryInstallResult,
+  type FirmwareLibraryInstallZipInput,
   type FirmwareLibrarySearchInput,
   type FirmwareLibrarySearchResult,
   type FirmwarePort,
@@ -273,6 +276,10 @@ export class FirmwareCircuitService extends Context.Service<
     readonly libraryInstall: (
       input: FirmwareLibraryInstallInput,
     ) => Effect.Effect<FirmwareLibraryInstallResult, FirmwareServiceError>;
+    readonly libraryInstallZip: (
+      input: FirmwareLibraryInstallZipInput,
+    ) => Effect.Effect<FirmwareLibraryInstallResult, FirmwareServiceError>;
+    readonly ideImport: () => Effect.Effect<FirmwareIdeImportResult, FirmwareServiceError>;
     readonly listPorts: () => Effect.Effect<FirmwarePortsResult, FirmwareServiceError>;
     readonly compileSketch: (
       input: FirmwareCompileInput,
@@ -294,19 +301,88 @@ export class FirmwareCircuitService extends Context.Service<
 >()("t3/firmware/FirmwareCircuitService") {}
 
 /** Where an Arduino IDE install or its shared data/sketchbook folders usually live on each OS. */
-const arduinoIdeCandidates = (): ReadonlyArray<string> => {
+const arduinoIdePaths = () => {
   const home = NodeOS.homedir();
   const localAppData = process.env["LOCALAPPDATA"] ?? NodePath.join(home, "AppData", "Local");
-  return [
-    NodePath.join(localAppData, "Programs", "Arduino IDE", "Arduino IDE.exe"),
-    NodePath.join(localAppData, "Arduino15"),
-    NodePath.join(home, "Documents", "Arduino"),
-    NodePath.join(home, "Library", "Arduino15"),
-    NodePath.join(home, ".arduino15"),
-    NodePath.join(home, "Arduino"),
-    "/Applications/Arduino IDE.app",
-  ];
+  return {
+    idePaths: [
+      NodePath.join(localAppData, "Programs", "Arduino IDE", "Arduino IDE.exe"),
+      "/Applications/Arduino IDE.app",
+    ],
+    dataDirs: [
+      NodePath.join(localAppData, "Arduino15"),
+      NodePath.join(home, "Library", "Arduino15"),
+      NodePath.join(home, ".arduino15"),
+    ],
+    sketchbookDirs: [NodePath.join(home, "Documents", "Arduino"), NodePath.join(home, "Arduino")],
+  };
 };
+
+const arduinoIdeCandidates = (): ReadonlyArray<string> => {
+  const paths = arduinoIdePaths();
+  return [...paths.idePaths, ...paths.dataDirs, ...paths.sketchbookDirs];
+};
+
+/** Sanitizes an uploaded library archive name so it is safe to join into a temp directory. */
+export function sanitizeZipFileName(fileName: string): string {
+  const base = NodePath.basename(fileName.trim()).replace(/[^a-zA-Z0-9._-]/g, "_");
+  const name = base.length > 0 && base !== "." && base !== ".." ? base : "library.zip";
+  return name.toLowerCase().endsWith(".zip") ? name : `${name}.zip`;
+}
+
+/** Decodes a base64 .zip payload (with optional data URL prefix) into bytes. */
+export function decodeZipBase64(raw: string): Uint8Array | null {
+  const stripped = raw.replace(/^data:[^;]+;base64,/i, "").replace(/\s+/g, "");
+  if (stripped.length === 0 || stripped.length % 4 !== 0) return null;
+  if (!/^[A-Za-z0-9+/]*={0,2}$/.test(stripped)) return null;
+  const buf = Buffer.from(stripped, "base64");
+  return buf.length > 0 ? new Uint8Array(buf) : null;
+}
+
+/** Extracts board_manager.additional_urls entries from an Arduino IDE preferences.txt file. */
+export function extractBoardManagerUrlsFromPreferences(contents: string): string[] {
+  const urls: string[] = [];
+  const seen = new Set<string>();
+  for (const line of contents.split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed.startsWith("board_manager.additional_urls=")) continue;
+    const value = trimmed.slice("board_manager.additional_urls=".length);
+    for (const part of value.split(",")) {
+      const url = part.trim();
+      if (url.length === 0 || seen.has(url)) continue;
+      seen.add(url);
+      urls.push(url);
+    }
+  }
+  return urls;
+}
+
+/** Reads already-configured board_manager.additional_urls from `arduino-cli config dump --format json`. */
+export function parseConfiguredBoardManagerUrls(configDumpJson: string): Set<string> {
+  const urls = new Set<string>();
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(configDumpJson);
+  } catch {
+    return urls;
+  }
+  if (!parsed || typeof parsed !== "object") return urls;
+  const root = parsed as Record<string, unknown>;
+  const config =
+    root["config"] && typeof root["config"] === "object"
+      ? (root["config"] as Record<string, unknown>)
+      : root;
+  const boardManager = config["board_manager"];
+  if (!boardManager || typeof boardManager !== "object") return urls;
+  const additional = (boardManager as Record<string, unknown>)["additional_urls"];
+  if (!Array.isArray(additional)) return urls;
+  for (const entry of additional) {
+    if (typeof entry === "string" && entry.trim().length > 0) {
+      urls.add(entry.trim());
+    }
+  }
+  return urls;
+}
 
 const firstExistingPath = (candidates: ReadonlyArray<string>): string | undefined =>
   candidates.find((candidate) => {
@@ -319,6 +395,7 @@ const firstExistingPath = (candidates: ReadonlyArray<string>): string | undefine
 
 const make = Effect.gen(function* () {
   const circuits = yield* Ref.make(new Map<ThreadId, FirmwareCircuitType>());
+  const fileSystem = yield* FileSystem.FileSystem;
   const processRunner = yield* ProcessRunner.ProcessRunner;
   const settingsService = yield* ServerSettings.ServerSettingsService;
   const textGeneration = yield* TextGeneration.TextGeneration;
@@ -550,6 +627,101 @@ const make = Effect.gen(function* () {
           Effect.withSpan("FirmwareCircuitService.libraryInstall"),
           Effect.mapError((cause) =>
             serviceError("FirmwareCircuitService.libraryInstall")("install failed", cause),
+          ),
+        ),
+      ),
+
+    libraryInstallZip: (input: FirmwareLibraryInstallZipInput) =>
+      installGate.withPermits(1)(
+        Effect.scoped(
+          Effect.gen(function* () {
+            if (!(yield* arduinoAvailable)) {
+              return {
+                ok: false,
+                output: "arduino-cli is not available on the server host.",
+              } satisfies FirmwareLibraryInstallResult;
+            }
+            const bytes = decodeZipBase64(input.zipBase64);
+            if (bytes === null) {
+              return {
+                ok: false,
+                output: "Invalid base64 .zip payload.",
+              } satisfies FirmwareLibraryInstallResult;
+            }
+            const tempDir = yield* fileSystem.makeTempDirectoryScoped({
+              prefix: "t3-firmware-lib-",
+            });
+            const zipPath = NodePath.join(tempDir, sanitizeZipFileName(input.fileName));
+            yield* fileSystem.writeFile(zipPath, bytes);
+            const result = yield* runArduinoCli(["lib", "install", "--zip-path", zipPath], 600_000);
+            const output = `${result.stdout}\n${result.stderr}`.trim().slice(0, 8192);
+            return {
+              ok: result.code === 0,
+              output:
+                output.length > 0
+                  ? output
+                  : `arduino-cli lib install --zip-path ${sanitizeZipFileName(input.fileName)} finished.`,
+            } satisfies FirmwareLibraryInstallResult;
+          }),
+        ).pipe(
+          Effect.withSpan("FirmwareCircuitService.libraryInstallZip"),
+          Effect.mapError((cause) =>
+            serviceError("FirmwareCircuitService.libraryInstallZip")("zip install failed", cause),
+          ),
+        ),
+      ),
+
+    ideImport: () =>
+      installGate.withPermits(1)(
+        Effect.gen(function* () {
+          const paths = arduinoIdePaths();
+          const idePath = firstExistingPath(paths.idePaths);
+          const dataDir = firstExistingPath(paths.dataDirs);
+          const sketchbookDir = firstExistingPath(paths.sketchbookDirs);
+          const detected =
+            idePath !== undefined || dataDir !== undefined || sketchbookDir !== undefined;
+          const importedBoardManagerUrls: string[] = [];
+
+          if (dataDir !== undefined && (yield* arduinoAvailable)) {
+            const prefsPath = NodePath.join(dataDir, "preferences.txt");
+            const prefsText = yield* fileSystem
+              .readFileString(prefsPath)
+              .pipe(Effect.orElseSucceed(() => ""));
+            const candidateUrls = extractBoardManagerUrlsFromPreferences(prefsText);
+            if (candidateUrls.length > 0) {
+              const dumpResult = yield* runArduinoCli(
+                ["config", "dump", "--format", "json"],
+                30_000,
+              ).pipe(Effect.orElseSucceed(() => ({ code: 1, stdout: "", stderr: "" })));
+              const existingUrls =
+                dumpResult.code === 0
+                  ? parseConfiguredBoardManagerUrls(dumpResult.stdout)
+                  : new Set<string>();
+              for (const url of candidateUrls) {
+                if (existingUrls.has(url)) continue;
+                const addResult = yield* runArduinoCli(
+                  ["config", "add", "board_manager.additional_urls", url],
+                  30_000,
+                );
+                if (addResult.code === 0) {
+                  existingUrls.add(url);
+                  importedBoardManagerUrls.push(url);
+                }
+              }
+            }
+          }
+
+          return {
+            detected,
+            ...(idePath === undefined ? {} : { idePath }),
+            ...(dataDir === undefined ? {} : { dataDir }),
+            ...(sketchbookDir === undefined ? {} : { sketchbookDir }),
+            importedBoardManagerUrls,
+          } satisfies FirmwareIdeImportResult;
+        }).pipe(
+          Effect.withSpan("FirmwareCircuitService.ideImport"),
+          Effect.mapError((cause) =>
+            serviceError("FirmwareCircuitService.ideImport")("ide import failed", cause),
           ),
         ),
       ),

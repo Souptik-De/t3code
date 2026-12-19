@@ -1,13 +1,19 @@
 import { T, useGT, Var } from "gt-react";
 import { BookOpen, Cable, CircuitBoard, Cpu, History, Info, X } from "lucide-react";
-import { useEffect, useEffectEvent, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
-import type { EnvironmentId, FirmwareBoard, ModelSelection, ThreadId } from "@t3tools/contracts";
+import type {
+  EnvironmentId,
+  FirmwareBoard,
+  FirmwareIdeImportResult,
+  ModelSelection,
+  ThreadId,
+} from "@t3tools/contracts";
 import { ProviderInstanceId } from "@t3tools/contracts";
 
 import { m } from "~/i18n/messages";
@@ -380,11 +386,14 @@ function BoardsTab({
   const gt = useGT();
   const search = useAtomCommand(firmwareEnvironment.boardSearch, { reportFailure: false });
   const install = useAtomCommand(firmwareEnvironment.boardInstall, { reportFailure: false });
+  const importIde = useAtomCommand(firmwareEnvironment.ideImport, { reportFailure: false });
   const [query, setQuery] = useState("");
   const [ran, setRan] = useState(false);
   const [available, setAvailable] = useState<boolean | null>(null);
   const [boards, setBoards] = useState<readonly FirmwareBoard[]>([]);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [importingIde, setImportingIde] = useState(false);
+  const [ideImportResult, setIdeImportResult] = useState<FirmwareIdeImportResult | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
   const runSearch = async (text: string) => {
@@ -432,6 +441,75 @@ function BoardsTab({
           <T>Search</T>
         </Button>
       </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button
+          size="xs"
+          variant="outline"
+          disabled={importingIde || busyId !== null}
+          onClick={async () => {
+            setImportingIde(true);
+            onError(null);
+            const result = await importIde({ environmentId, input: {} });
+            setImportingIde(false);
+            if (result._tag === "Failure") {
+              if (!isAtomCommandInterrupted(result)) {
+                onError(
+                  thrownErrorMessage(squashAtomCommandFailure(result), m) ?? gt`An error occurred.`,
+                );
+              }
+              return;
+            }
+            setIdeImportResult(result.value);
+            if (result.value.importedBoardManagerUrls.length > 0) {
+              void runSearch(query);
+            }
+          }}
+        >
+          {importingIde ? <T>Importing…</T> : <T>Import from Arduino IDE</T>}
+        </Button>
+      </div>
+      {ideImportResult ? (
+        <div className="space-y-1 rounded-md border bg-muted/30 p-2 text-xs text-muted-foreground">
+          {ideImportResult.detected ? (
+            <>
+              <p>
+                <T>Arduino IDE configuration detected.</T>
+              </p>
+              {ideImportResult.idePath ? (
+                <p className="truncate">
+                  <T>IDE:</T> {ideImportResult.idePath}
+                </p>
+              ) : null}
+              {ideImportResult.dataDir ? (
+                <p className="truncate">
+                  <T>Data folder:</T> {ideImportResult.dataDir}
+                </p>
+              ) : null}
+              {ideImportResult.sketchbookDir ? (
+                <p className="truncate">
+                  <T>Sketchbook:</T> {ideImportResult.sketchbookDir}
+                </p>
+              ) : null}
+              {ideImportResult.importedBoardManagerUrls.length > 0 ? (
+                <p>
+                  <T>
+                    Imported <Var>{ideImportResult.importedBoardManagerUrls.length}</Var> board
+                    manager URL(s).
+                  </T>
+                </p>
+              ) : (
+                <p>
+                  <T>No new board manager URLs to import.</T>
+                </p>
+              )}
+            </>
+          ) : (
+            <p>
+              <T>No Arduino IDE installation or folders were found on the server host.</T>
+            </p>
+          )}
+        </div>
+      ) : null}
       {available === false ? (
         <p className="text-xs text-muted-foreground">
           <T>
@@ -511,6 +589,10 @@ function LibrariesTab({
   const gt = useGT();
   const search = useAtomCommand(firmwareEnvironment.librarySearch, { reportFailure: false });
   const install = useAtomCommand(firmwareEnvironment.libraryInstall, { reportFailure: false });
+  const installZip = useAtomCommand(firmwareEnvironment.libraryInstallZip, {
+    reportFailure: false,
+  });
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [query, setQuery] = useState("");
   const [ran, setRan] = useState(false);
   const [available, setAvailable] = useState<boolean | null>(null);
@@ -565,6 +647,65 @@ function LibrariesTab({
           <T>Search</T>
         </Button>
       </div>
+      <div className="flex items-center gap-2">
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept=".zip,application/zip"
+          className="hidden"
+          onChange={async (event) => {
+            const file = event.currentTarget.files?.[0];
+            event.currentTarget.value = "";
+            if (!file) return;
+            setBusyId("__zip__");
+            setNotice(null);
+            onError(null);
+            const zipBase64 = await new Promise<string | null>((resolve) => {
+              const reader = new FileReader();
+              reader.onload = () => {
+                const value = typeof reader.result === "string" ? reader.result : "";
+                const comma = value.indexOf(",");
+                resolve(comma >= 0 ? value.slice(comma + 1) : value);
+              };
+              reader.onerror = () => resolve(null);
+              reader.readAsDataURL(file);
+            });
+            if (!zipBase64) {
+              setBusyId(null);
+              onError(gt`Failed to read the selected .zip file.`);
+              return;
+            }
+            if (zipBase64.length > 11_534_336) {
+              setBusyId(null);
+              onError(gt`The selected .zip file is too large (max ~8 MB).`);
+              return;
+            }
+            const result = await installZip({
+              environmentId,
+              input: { fileName: file.name, zipBase64 },
+            });
+            setBusyId(null);
+            if (result._tag === "Failure") {
+              if (!isAtomCommandInterrupted(result)) {
+                onError(
+                  thrownErrorMessage(squashAtomCommandFailure(result), m) ?? gt`An error occurred.`,
+                );
+              }
+              return;
+            }
+            setNotice(result.value.output);
+            if (query.trim().length > 0) void runSearch(query);
+          }}
+        />
+        <Button
+          size="xs"
+          variant="outline"
+          disabled={busyId !== null}
+          onClick={() => fileInputRef.current?.click()}
+        >
+          {busyId === "__zip__" ? <T>Installing…</T> : <T>Install from .zip</T>}
+        </Button>
+      </div>
       {available === false ? (
         <p className="text-xs text-muted-foreground">
           <T>
@@ -573,7 +714,7 @@ function LibrariesTab({
           </T>
         </p>
       ) : null}
-      {notice && available ? <p className="text-xs text-muted-foreground">{notice}</p> : null}
+      {notice ? <p className="text-xs text-muted-foreground">{notice}</p> : null}
       {ran && available && libraries.length === 0 ? (
         <p className="text-xs text-muted-foreground">
           <T>No libraries match this search.</T>

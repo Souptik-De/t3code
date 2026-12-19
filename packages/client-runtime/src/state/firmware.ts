@@ -63,6 +63,18 @@ export function createFirmwareEnvironmentAtoms<R, E>(
       scheduler,
       concurrency,
     }),
+    libraryInstallZip: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:firmware:library-install-zip",
+      tag: WS_METHODS.firmwareLibraryInstallZip,
+      scheduler,
+      concurrency,
+    }),
+    ideImport: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:firmware:ide-import",
+      tag: WS_METHODS.firmwareIdeImport,
+      scheduler,
+      concurrency,
+    }),
     portsList: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:firmware:ports-list",
       tag: WS_METHODS.firmwarePortsList,

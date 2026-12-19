@@ -252,6 +252,8 @@ const RPC_AGGREGATES = {
   [WS_METHODS.firmwareGenerateStep]: "firmware",
   [WS_METHODS.firmwareLibrarySearch]: "firmware",
   [WS_METHODS.firmwareLibraryInstall]: "firmware",
+  [WS_METHODS.firmwareLibraryInstallZip]: "firmware",
+  [WS_METHODS.firmwareIdeImport]: "firmware",
   [WS_METHODS.firmwarePortsList]: "firmware",
   [WS_METHODS.firmwareCompile]: "firmware",
   [WS_METHODS.firmwareUpload]: "firmware",

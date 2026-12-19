@@ -126,6 +126,9 @@ import {
   FirmwareGenerateStepInput,
   FirmwareLibraryInstallInput,
   FirmwareLibraryInstallResult,
+  FirmwareLibraryInstallZipInput,
+  FirmwareIdeImportInput,
+  FirmwareIdeImportResult,
   FirmwareLibrarySearchInput,
   FirmwareLibrarySearchResult,
   FirmwarePortsResult,
@@ -626,6 +629,8 @@ export const WS_METHODS = {
   firmwareGenerateStep: "firmware.generateStep",
   firmwareLibrarySearch: "firmware.librarySearch",
   firmwareLibraryInstall: "firmware.libraryInstall",
+  firmwareLibraryInstallZip: "firmware.libraryInstallZip",
+  firmwareIdeImport: "firmware.ideImport",
   firmwarePortsList: "firmware.portsList",
   firmwareCompile: "firmware.compile",
   firmwareUpload: "firmware.upload",
@@ -2184,6 +2189,18 @@ const WsFirmwareLibraryInstallRpc = Rpc.make(WS_METHODS.firmwareLibraryInstall, 
   error: firmwareRpcError,
 });
 
+const WsFirmwareLibraryInstallZipRpc = Rpc.make(WS_METHODS.firmwareLibraryInstallZip, {
+  payload: FirmwareLibraryInstallZipInput,
+  success: FirmwareLibraryInstallResult,
+  error: firmwareRpcError,
+});
+
+const WsFirmwareIdeImportRpc = Rpc.make(WS_METHODS.firmwareIdeImport, {
+  payload: FirmwareIdeImportInput,
+  success: FirmwareIdeImportResult,
+  error: firmwareRpcError,
+});
+
 const WsFirmwarePortsListRpc = Rpc.make(WS_METHODS.firmwarePortsList, {
   payload: Schema.Struct({}),
   success: FirmwarePortsResult,
@@ -3063,6 +3080,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsFirmwareGenerateStepRpc,
   WsFirmwareLibrarySearchRpc,
   WsFirmwareLibraryInstallRpc,
+  WsFirmwareLibraryInstallZipRpc,
+  WsFirmwareIdeImportRpc,
   WsFirmwarePortsListRpc,
   WsFirmwareCompileRpc,
   WsFirmwareUploadRpc,

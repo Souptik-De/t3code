@@ -12047,6 +12047,8 @@
   "916058192cbe4448": "搜索开发板或平台…",
   "1c4db6af9216fe6a": "搜索 Arduino 库",
   "52998589ec7ffad5": "搜索库…",
+  "ce868cf7be83c5fa": "Failed to read the selected .zip file.",
+  "245f55e34f5f9ddf": "The selected .zip file is too large (max ~8 MB).",
   "b7c43157c64ad583": "串口",
   "850e294d39b16d71": "选择端口",
   "39d88524456ef6f5": "波特率",
@@ -12076,6 +12078,22 @@
   "0ee16de5e8303323": "????",
   "3ecd19dc6e42ca4f": "?????????? arduino-cli ????????????????????????",
   "d05f56d2129e990b": "??",
+  "f207560eef7a6e83": "正在导入…",
+  "7d82e657e51247e9": "Import from Arduino IDE",
+  "00a08a9490f62c4d": "Arduino IDE configuration detected.",
+  "2ccb15dce6033fee": "IDE:",
+  "9ef0e58664534ebb": "Data folder:",
+  "b3daf4160006f93a": "Sketchbook:",
+  "5f0ad43f7b5baac9": [
+    "Imported ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " board manager URL(s)."
+  ],
+  "8ee808017f6fd624": "No new board manager URLs to import.",
+  "732ea7cf1c004a7a": "No Arduino IDE installation or folders were found on the server host.",
   "02ba3506504d904a": "???????? arduino-cli??????????????????????? arduino-cli ????",
   "799e3d5e1977afe6": "没有匹配该搜索的开发板。",
   "5c174688fdb31c00": "已安装",
@@ -12083,6 +12101,7 @@
   "6b1da89bf7daab6e": "??",
   "b848773fd942cc02": "安装",
   "249d04182f78f982": "通过服务器上的 arduino-cli 搜索并安装 Arduino 库。",
+  "990aaff2689b3e45": "Install from .zip",
   "e0a76cdf90cd2d8c": "服务器上没有 arduino-cli，因此此处无法搜索和安装库。",
   "03e7a0e9a909cfba": "没有符合此搜索的库。",
   "ff280b5689b03eb6": "重新安装",
@@ -15299,7 +15318,6 @@
   ],
   "2860d54cde04d33f": "正在导入 Cookie",
   "81149d282e60295a": "可能需要一点时间。",
-  "f207560eef7a6e83": "正在导入…",
   "cc8e87df9bd2d18f": [
     "正在检查 ",
     {

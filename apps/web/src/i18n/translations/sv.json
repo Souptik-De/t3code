@@ -12936,6 +12936,8 @@
   "916058192cbe4448": "Sök efter kort eller plattformar…",
   "1c4db6af9216fe6a": "Sök Arduino-bibliotek",
   "52998589ec7ffad5": "Sök bibliotek…",
+  "ce868cf7be83c5fa": "Failed to read the selected .zip file.",
+  "245f55e34f5f9ddf": "The selected .zip file is too large (max ~8 MB).",
   "b7c43157c64ad583": "Seriell port",
   "850e294d39b16d71": "Välj en port",
   "39d88524456ef6f5": "Baudhastighet",
@@ -12965,6 +12967,22 @@
   "0ee16de5e8303323": "Rensa krets",
   "3ecd19dc6e42ca4f": "S?kte live med arduino-cli p? serverv?rden. Installationer k?rs d?r och kan ta n?gra minuter.",
   "d05f56d2129e990b": "S?k",
+  "f207560eef7a6e83": "Importerar…",
+  "7d82e657e51247e9": "Import from Arduino IDE",
+  "00a08a9490f62c4d": "Arduino IDE configuration detected.",
+  "2ccb15dce6033fee": "IDE:",
+  "9ef0e58664534ebb": "Data folder:",
+  "b3daf4160006f93a": "Sketchbook:",
+  "5f0ad43f7b5baac9": [
+    "Imported ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " board manager URL(s)."
+  ],
+  "8ee808017f6fd624": "No new board manager URLs to import.",
+  "732ea7cf1c004a7a": "No Arduino IDE installation or folders were found on the server host.",
   "02ba3506504d904a": "arduino-cli ?r inte tillg?ngligt p? serverv?rden, s? korts?kning och installation ?r inte tillg?ngligt h?r. Installera arduino-cli d?r och s?k igen.",
   "799e3d5e1977afe6": "Inga kort matchar den här sökningen.",
   "5c174688fdb31c00": "Installerat",
@@ -12972,6 +12990,7 @@
   "6b1da89bf7daab6e": "Uppdatera",
   "b848773fd942cc02": "Installera",
   "249d04182f78f982": "Sök och installera Arduino-bibliotek via arduino-cli på servern.",
+  "990aaff2689b3e45": "Install from .zip",
   "e0a76cdf90cd2d8c": "arduino-cli är inte tillgängligt på servern, så bibliotekssökning och installation är inte tillgängliga här.",
   "03e7a0e9a909cfba": "Inga bibliotek matchar den här sökningen.",
   "ff280b5689b03eb6": "Installera om",
@@ -16376,7 +16395,6 @@
   ],
   "2860d54cde04d33f": "Importerar cookies",
   "81149d282e60295a": "Det här kan ta en stund.",
-  "f207560eef7a6e83": "Importerar…",
   "cc8e87df9bd2d18f": [
     "Kontrollerar ",
     {

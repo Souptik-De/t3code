@@ -81,6 +81,8 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.firmwareBoardInstall]: AuthTerminalOperateScope,
   [WS_METHODS.firmwareGenerateStep]: AuthTerminalOperateScope,
   [WS_METHODS.firmwareLibraryInstall]: AuthTerminalOperateScope,
+  [WS_METHODS.firmwareLibraryInstallZip]: AuthTerminalOperateScope,
+  [WS_METHODS.firmwareIdeImport]: AuthTerminalOperateScope,
   [WS_METHODS.firmwareCompile]: AuthTerminalOperateScope,
   [WS_METHODS.firmwareUpload]: AuthTerminalOperateScope,
   [WS_METHODS.firmwareSerialStart]: AuthTerminalOperateScope,

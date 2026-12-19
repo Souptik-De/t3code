@@ -138,6 +138,18 @@ const handlers = {
       return yield* service.libraryInstall(input);
     }),
   ),
+  firmware_library_install_zip: McpToolAccess.writesEnvironment((input) =>
+    Effect.gen(function* () {
+      const service = yield* FirmwareCircuitService.FirmwareCircuitService;
+      return yield* service.libraryInstallZip(input);
+    }),
+  ),
+  firmware_ide_import: McpToolAccess.writesEnvironment(() =>
+    Effect.gen(function* () {
+      const service = yield* FirmwareCircuitService.FirmwareCircuitService;
+      return yield* service.ideImport();
+    }),
+  ),
   firmware_ports_list: McpToolAccess.reads(() =>
     Effect.gen(function* () {
       const service = yield* FirmwareCircuitService.FirmwareCircuitService;
