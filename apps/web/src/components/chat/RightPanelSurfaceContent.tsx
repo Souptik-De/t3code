@@ -371,6 +371,7 @@ export function RightPanelSurfaceContent(props: {
             key={surface.id}
             environmentId={props.environmentId}
             threadId={surface.threadId ?? threadRef.threadId}
+            cwd={props.files.workspaceRoot}
             onClose={() => onCloseSurface(surface)}
           />
         </Suspense>
