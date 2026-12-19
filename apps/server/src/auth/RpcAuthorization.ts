@@ -273,6 +273,8 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.firmwareGenerateStep]: AuthTerminalOperateScope,
   [WS_METHODS.firmwareLibrarySearch]: AuthOrchestrationReadScope,
   [WS_METHODS.firmwareLibraryInstall]: AuthTerminalOperateScope,
+  [WS_METHODS.firmwareLibraryInstallZip]: AuthTerminalOperateScope,
+  [WS_METHODS.firmwareIdeImport]: AuthTerminalOperateScope,
   [WS_METHODS.firmwarePortsList]: AuthOrchestrationReadScope,
   [WS_METHODS.firmwareCompile]: AuthTerminalOperateScope,
   [WS_METHODS.firmwareUpload]: AuthTerminalOperateScope,

@@ -7,8 +7,10 @@ import {
   FirmwareCompileInput,
   FirmwareCircuitOp,
   FirmwareCircuitResult,
+  FirmwareIdeImportResult,
   FirmwareLibraryInstallInput,
   FirmwareLibraryInstallResult,
+  FirmwareLibraryInstallZipInput,
   FirmwareLibrarySearchInput,
   FirmwareLibrarySearchResult,
   FirmwarePortsResult,
@@ -134,6 +136,31 @@ const FirmwareLibraryInstallTool = Tool.make("firmware_library_install", {
   .annotate(Tool.Idempotent, true)
   .annotate(Tool.OpenWorld, true);
 
+const FirmwareLibraryInstallZipTool = Tool.make("firmware_library_install_zip", {
+  ...shared,
+  description:
+    "Install an Arduino library from a base64-encoded .zip archive through arduino-cli on the server host. Writes the archive to a temp file, runs `arduino-cli lib install --zip-path`, removes the temp file, and returns truncated output.",
+  parameters: FirmwareLibraryInstallZipInput,
+  success: FirmwareLibraryInstallResult,
+})
+  .annotate(Tool.Title, "Install Arduino library from .zip")
+  .annotate(Tool.Readonly, false)
+  .annotate(Tool.Destructive, false)
+  .annotate(Tool.Idempotent, true)
+  .annotate(Tool.OpenWorld, true);
+
+const FirmwareIdeImportTool = Tool.make("firmware_ide_import", {
+  ...shared,
+  description:
+    "Detect an Arduino IDE installation and its shared data/sketchbook folders on the server host, read board_manager.additional_urls from preferences.txt when present, and add any missing URLs to arduino-cli config. Returns detected paths and newly imported URLs.",
+  success: FirmwareIdeImportResult,
+})
+  .annotate(Tool.Title, "Import from Arduino IDE")
+  .annotate(Tool.Readonly, false)
+  .annotate(Tool.Destructive, false)
+  .annotate(Tool.Idempotent, true)
+  .annotate(Tool.OpenWorld, true);
+
 const FirmwarePortsListTool = Tool.make("firmware_ports_list", {
   ...shared,
   description:
@@ -249,6 +276,8 @@ export const FirmwareToolkit = Toolkit.make(
   FirmwareBoardInstallTool,
   FirmwareLibrarySearchTool,
   FirmwareLibraryInstallTool,
+  FirmwareLibraryInstallZipTool,
+  FirmwareIdeImportTool,
   FirmwarePortsListTool,
   FirmwareCompileTool,
   FirmwareUploadTool,

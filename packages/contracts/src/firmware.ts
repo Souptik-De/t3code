@@ -187,6 +187,25 @@ export const FirmwareLibraryInstallResult = Schema.Struct({
 });
 export type FirmwareLibraryInstallResult = typeof FirmwareLibraryInstallResult.Type;
 
+export const FirmwareLibraryInstallZipInput = Schema.Struct({
+  fileName: Schema.String.check(Schema.isNonEmpty()).check(Schema.isMaxLength(256)),
+  /** Base64-encoded .zip archive (capped at 11 MiB of base64 text). */
+  zipBase64: Schema.String.check(Schema.isNonEmpty()).check(Schema.isMaxLength(11_534_336)),
+});
+export type FirmwareLibraryInstallZipInput = typeof FirmwareLibraryInstallZipInput.Type;
+
+export const FirmwareIdeImportInput = Schema.Struct({});
+export type FirmwareIdeImportInput = typeof FirmwareIdeImportInput.Type;
+
+export const FirmwareIdeImportResult = Schema.Struct({
+  detected: Schema.Boolean,
+  idePath: Schema.optional(ShortText),
+  dataDir: Schema.optional(ShortText),
+  sketchbookDir: Schema.optional(ShortText),
+  importedBoardManagerUrls: Schema.Array(ShortText),
+});
+export type FirmwareIdeImportResult = typeof FirmwareIdeImportResult.Type;
+
 export const FirmwarePort = Schema.Struct({
   address: ShortText,
   protocol: Schema.optional(ShortText),

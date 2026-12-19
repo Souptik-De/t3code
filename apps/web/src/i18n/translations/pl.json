@@ -14068,6 +14068,8 @@
   "916058192cbe4448": "Szukaj płytek lub platform…",
   "1c4db6af9216fe6a": "Szukaj bibliotek Arduino",
   "52998589ec7ffad5": "Szukaj bibliotek…",
+  "ce868cf7be83c5fa": "Failed to read the selected .zip file.",
+  "245f55e34f5f9ddf": "The selected .zip file is too large (max ~8 MB).",
   "b7c43157c64ad583": "Port szeregowy",
   "850e294d39b16d71": "Wybierz port",
   "39d88524456ef6f5": "Prędkość transmisji",
@@ -14101,6 +14103,22 @@
   "0ee16de5e8303323": "Wyczy?? uk?ad",
   "3ecd19dc6e42ca4f": "Wyszukano na ?ywo za pomoc? arduino-cli na ho?cie serwera. Instalacja odbywa si? tam i mo?e potrwa? kilka minut.",
   "d05f56d2129e990b": "Szukaj",
+  "f207560eef7a6e83": "Importowanie…",
+  "7d82e657e51247e9": "Import from Arduino IDE",
+  "00a08a9490f62c4d": "Arduino IDE configuration detected.",
+  "2ccb15dce6033fee": "IDE:",
+  "9ef0e58664534ebb": "Data folder:",
+  "b3daf4160006f93a": "Sketchbook:",
+  "5f0ad43f7b5baac9": [
+    "Imported ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " board manager URL(s)."
+  ],
+  "8ee808017f6fd624": "No new board manager URLs to import.",
+  "732ea7cf1c004a7a": "No Arduino IDE installation or folders were found on the server host.",
   "02ba3506504d904a": "arduino-cli nie jest dost?pne na ho?cie serwera, wi?c wyszukiwanie i instalowanie p?ytek jest tutaj niedost?pne. Zainstaluj tam arduino-cli i wyszukaj ponownie.",
   "799e3d5e1977afe6": "Brak płytek pasujących do wyszukiwania.",
   "5c174688fdb31c00": "Zainstalowane",
@@ -14108,6 +14126,7 @@
   "6b1da89bf7daab6e": "Aktualizuj",
   "b848773fd942cc02": "Zainstaluj",
   "249d04182f78f982": "Wyszukuj i instaluj biblioteki Arduino przez arduino-cli na hoście serwera.",
+  "990aaff2689b3e45": "Install from .zip",
   "e0a76cdf90cd2d8c": "arduino-cli nie jest dostępne na hoście serwera, więc wyszukiwanie i instalowanie bibliotek jest tu niedostępne.",
   "03e7a0e9a909cfba": "Brak bibliotek pasujących do tego wyszukiwania.",
   "ff280b5689b03eb6": "Zainstaluj ponownie",
@@ -17850,7 +17869,6 @@
   ],
   "2860d54cde04d33f": "Importowanie plików cookie",
   "81149d282e60295a": "To może chwilę potrwać.",
-  "f207560eef7a6e83": "Importowanie…",
   "cc8e87df9bd2d18f": [
     "Sprawdzanie ",
     {
