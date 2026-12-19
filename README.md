@@ -15,7 +15,9 @@ This is a personal fork maintained by [@Souptik-De](https://github.com/Souptik-D
 
 ## Install s3
 
-The Windows installer is published on this fork's [Releases](https://github.com/Souptik-De/t3code/releases). The short install URL is `https://install.soaptic.xyz` once its deployment is live; the GitHub source works today:
+### Windows
+
+The Windows installer is published on this fork's [Releases](https://github.com/Souptik-De/t3code/releases). Download `s3-<version>-x64.exe` and run it, or use one of these:
 
 ```powershell
 # Git Bash / MSYS on Windows
@@ -29,7 +31,21 @@ $url = (Invoke-RestMethod https://api.github.com/repos/Souptik-De/t3code/release
 Invoke-WebRequest $url -OutFile s3-installer.exe
 ```
 
-Or download `s3-<version>-x64.exe` from [Releases](https://github.com/Souptik-De/t3code/releases) and run it. The installer installs s3 for the current user.
+The installer installs s3 for the current user.
+
+### Linux
+
+There is no published Linux installer yet. Build it from source:
+
+```bash
+git clone https://github.com/Souptik-De/t3code.git
+cd t3code
+git switch main
+vp i
+vp run dist:desktop:linux   # AppImage in release/
+```
+
+Or run the app from source with `vp run dev`. See the [development runbook](./docs/operations/00_development.md#first-checkout) for prerequisites.
 
 ## What you get
 

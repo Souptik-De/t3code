@@ -1,6 +1,5 @@
 #!/bin/sh
 # Installs the latest s3 Windows installer from the fork's GitHub releases.
-# Short URL once deployed: https://install.soaptic.xyz
 set -eu
 
 repo="Souptik-De/t3code"
