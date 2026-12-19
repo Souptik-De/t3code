@@ -12297,6 +12297,9 @@
   "b7c43157c64ad583": "시리얼 포트",
   "850e294d39b16d71": "포트 선택",
   "39d88524456ef6f5": "보드레이트",
+  "f78a60a42b6eb3d5": "새 스케치 파일",
+  "15e31b53fed4de4c": "새 스케치 파일 이름",
+  "584df827c0b210a3": "name.ino",
   "c63a5e82df27afd1": "스케치 소스",
   "7cc22ea6ba428faf": "보드 FQBN",
   "33ec8fb2f98a2a73": "예: arduino:avr:uno",
@@ -12342,6 +12345,15 @@
     " board manager URL(s)."
   ],
   "8ee808017f6fd624": "No new board manager URLs to import.",
+  "3b15942d74cfa4fe": [
+    "Arduino IDE에서 라이브러리 ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "개를 가져왔습니다."
+  ],
+  "51b9240bc96e1d69": "라이브러리는 이미 Arduino IDE와 공유됩니다:",
   "732ea7cf1c004a7a": "No Arduino IDE installation or folders were found on the server host.",
   "02ba3506504d904a": "?? ????? arduino-cli? ??? ? ?? ???? ??? ????? ??? ? ????. ?? ???? arduino-cli? ??? ? ?? ?????.",
   "799e3d5e1977afe6": "검색과 일치하는 보드가 없습니다.",
@@ -12369,7 +12381,7 @@
   "371cef43491adad1": "컴파일에 실패했습니다.",
   "9b31ebd90ef76ab4": "업로드가 완료되었습니다.",
   "7c9f4821c2feb653": "업로드에 실패했습니다.",
-  "15f823a1fdd9875d": "작업 공간 파일",
+  "a80f6d931edef872": "워크스페이스 폴더",
   "f1c2b5efcc7cc7e7": "저장하지 않은 변경 사항",
   "25f0ef18e9a409d2": "이 스레드에 사용할 수 있는 작업 공간 경로가 없습니다.",
   "dffe3d331cf102d1": "스케치 불러오는 중…",

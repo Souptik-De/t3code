@@ -12434,6 +12434,9 @@
   "b7c43157c64ad583": "シリアルポート",
   "850e294d39b16d71": "ポートを選択",
   "39d88524456ef6f5": "ボーレート",
+  "f78a60a42b6eb3d5": "新しいスケッチファイル",
+  "15e31b53fed4de4c": "新しいスケッチファイル名",
+  "584df827c0b210a3": "name.ino",
   "c63a5e82df27afd1": "スケッチのソース",
   "7cc22ea6ba428faf": "ボードのFQBN",
   "33ec8fb2f98a2a73": "例: arduino:avr:uno",
@@ -12479,6 +12482,15 @@
     " board manager URL(s)."
   ],
   "8ee808017f6fd624": "No new board manager URLs to import.",
+  "3b15942d74cfa4fe": [
+    "Arduino IDE から ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " 個のライブラリをインポートしました。"
+  ],
+  "51b9240bc96e1d69": "ライブラリは Arduino IDE と共有済みです:",
   "732ea7cf1c004a7a": "No Arduino IDE installation or folders were found on the server host.",
   "02ba3506504d904a": "???????? arduino-cli ????????????????????????????????? arduino-cli ???????????????????",
   "799e3d5e1977afe6": "一致するボードがありません。",
@@ -12506,7 +12518,7 @@
   "371cef43491adad1": "コンパイルに失敗しました。",
   "9b31ebd90ef76ab4": "アップロードが完了しました。",
   "7c9f4821c2feb653": "アップロードに失敗しました。",
-  "15f823a1fdd9875d": "ワークスペースのファイル",
+  "a80f6d931edef872": "ワークスペースフォルダー",
   "f1c2b5efcc7cc7e7": "未保存の変更",
   "25f0ef18e9a409d2": "このスレッドには使用できるワークスペースのパスがありません。",
   "dffe3d331cf102d1": "スケッチを読み込み中…",

@@ -203,6 +203,10 @@ export const FirmwareIdeImportResult = Schema.Struct({
   dataDir: Schema.optional(ShortText),
   sketchbookDir: Schema.optional(ShortText),
   importedBoardManagerUrls: Schema.Array(ShortText),
+  /** Libraries copied from the IDE sketchbook into arduino-cli's user libraries folder. */
+  importedLibraries: Schema.optional(Schema.Array(ShortText)),
+  /** Libraries already visible to arduino-cli because it shares the IDE sketchbook. */
+  sharedLibrariesDir: Schema.optional(ShortText),
 });
 export type FirmwareIdeImportResult = typeof FirmwareIdeImportResult.Type;
 

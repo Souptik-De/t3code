@@ -13109,6 +13109,9 @@
   "b7c43157c64ad583": "Serieller Port",
   "850e294d39b16d71": "Port auswählen",
   "39d88524456ef6f5": "Baudrate",
+  "f78a60a42b6eb3d5": "Neue Sketch-Datei",
+  "15e31b53fed4de4c": "Name der neuen Sketch-Datei",
+  "584df827c0b210a3": "name.ino",
   "c63a5e82df27afd1": "Sketch-Quelltext",
   "7cc22ea6ba428faf": "Board-FQBN",
   "33ec8fb2f98a2a73": "z. B. arduino:avr:uno",
@@ -13154,6 +13157,15 @@
     " board manager URL(s)."
   ],
   "8ee808017f6fd624": "No new board manager URLs to import.",
+  "3b15942d74cfa4fe": [
+    "Importiert ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " Bibliotheken aus der Arduino IDE."
+  ],
+  "51b9240bc96e1d69": "Bibliotheken werden bereits mit der Arduino IDE geteilt unter",
   "732ea7cf1c004a7a": "No Arduino IDE installation or folders were found on the server host.",
   "02ba3506504d904a": "arduino-cli ist auf dem Serverhost nicht verf?gbar. Board-Suche und -Installation sind hier nicht m?glich. Installiere arduino-cli dort und suche erneut.",
   "799e3d5e1977afe6": "Keine Boards für diese Suche gefunden.",
@@ -13181,7 +13193,7 @@
   "371cef43491adad1": "Kompilierung fehlgeschlagen.",
   "9b31ebd90ef76ab4": "Hochladen abgeschlossen.",
   "7c9f4821c2feb653": "Hochladen fehlgeschlagen.",
-  "15f823a1fdd9875d": "Arbeitsbereichsdatei",
+  "a80f6d931edef872": "Arbeitsbereichsordner",
   "f1c2b5efcc7cc7e7": "Ungespeicherte Änderungen",
   "25f0ef18e9a409d2": "Für diesen Thread ist kein Arbeitsbereichspfad verfügbar.",
   "dffe3d331cf102d1": "Sketch wird geladen…",

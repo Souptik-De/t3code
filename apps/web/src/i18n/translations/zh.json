@@ -12052,6 +12052,9 @@
   "b7c43157c64ad583": "串口",
   "850e294d39b16d71": "选择端口",
   "39d88524456ef6f5": "波特率",
+  "f78a60a42b6eb3d5": "新建草图文件",
+  "15e31b53fed4de4c": "新建草图文件名",
+  "584df827c0b210a3": "name.ino",
   "c63a5e82df27afd1": "草图源代码",
   "7cc22ea6ba428faf": "开发板 FQBN",
   "33ec8fb2f98a2a73": "例如 arduino:avr:uno",
@@ -12097,6 +12100,15 @@
     " board manager URL(s)."
   ],
   "8ee808017f6fd624": "No new board manager URLs to import.",
+  "3b15942d74cfa4fe": [
+    "已从 Arduino IDE 导入 ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " 个库。"
+  ],
+  "51b9240bc96e1d69": "库已与 Arduino IDE 共享，位于",
   "732ea7cf1c004a7a": "No Arduino IDE installation or folders were found on the server host.",
   "02ba3506504d904a": "???????? arduino-cli??????????????????????? arduino-cli ????",
   "799e3d5e1977afe6": "没有匹配该搜索的开发板。",
@@ -12124,7 +12136,7 @@
   "371cef43491adad1": "编译失败。",
   "9b31ebd90ef76ab4": "上传完成。",
   "7c9f4821c2feb653": "上传失败。",
-  "15f823a1fdd9875d": "工作区文件",
+  "a80f6d931edef872": "工作区文件夹",
   "f1c2b5efcc7cc7e7": "未保存的更改",
   "25f0ef18e9a409d2": "此线程没有可用的工作区路径。",
   "dffe3d331cf102d1": "正在加载草图…",

@@ -1,5 +1,5 @@
 import { T, useGT, Var } from "gt-react";
-import { BookOpen, Cable, CircuitBoard, Code2, Cpu, History, Info, X } from "lucide-react";
+import { BookOpen, Cable, CircuitBoard, Code2, Cpu, History, Info, Plus, X } from "lucide-react";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import {
@@ -25,6 +25,7 @@ import { Alert, AlertDescription, AlertTitle } from "~/components/ui/alert";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
+import { cn } from "~/lib/utils";
 import { Toggle, ToggleGroup } from "~/components/ui/toggle-group";
 import { useStableCallback } from "~/hooks/useStableCallback";
 import { useEnvironmentProviders } from "~/state/environments";
@@ -35,7 +36,16 @@ import { useAtomCommand } from "~/state/use-atom-command";
 import { firmwareEnvironment, useFirmwareCircuit, useFirmwareToolchain } from "~/state/firmware";
 import { WokwiCircuitView } from "./WokwiCircuitView";
 import { circuitAtStep, stepTitleForDisplay } from "./stepHistory";
-import { defaultBlinkSketch, SKETCH_RELATIVE_PATH, sketchAbsolutePath } from "./sketch";
+import {
+  defaultBlinkSketch,
+  highlightSketch,
+  isSketchFile,
+  SKETCH_DIRECTORY,
+  SKETCH_PRIMARY_FILE,
+  sketchFileRelativePath,
+  sketchFolderAbsolutePath,
+  type SketchTokenKind,
+} from "./sketch";
 
 type Tab = "schematic" | "sketch" | "boards" | "libraries" | "serial";
 
@@ -529,6 +539,20 @@ function BoardsTab({
                   <T>No new board manager URLs to import.</T>
                 </p>
               )}
+              {ideImportResult.importedLibraries !== undefined &&
+              ideImportResult.importedLibraries.length > 0 ? (
+                <p>
+                  <T>
+                    Imported <Var>{ideImportResult.importedLibraries.length}</Var> libraries from
+                    the Arduino IDE.
+                  </T>
+                </p>
+              ) : ideImportResult.sharedLibrariesDir !== undefined ? (
+                <p className="truncate">
+                  <T>Libraries are already shared with the Arduino IDE at</T>{" "}
+                  {ideImportResult.sharedLibrariesDir}
+                </p>
+              ) : null}
             </>
           ) : (
             <p>
@@ -1008,20 +1032,31 @@ function SketchTab({
   const compileSketch = useAtomCommand(firmwareEnvironment.compileSketch, { reportFailure: false });
   const uploadSketch = useAtomCommand(firmwareEnvironment.uploadSketch, { reportFailure: false });
 
-  const readQuery =
+  const listingQuery =
     cwd === undefined
       ? null
-      : projectEnvironment.readFile({
+      : projectEnvironment.listEntries({
           environmentId,
-          input: { cwd, relativePath: SKETCH_RELATIVE_PATH, allowMissing: true },
+          input: { cwd, directoryPath: SKETCH_DIRECTORY },
         });
-  const { data, error: readError, isPending, refresh } = useEnvironmentQuery(readQuery, m);
-  const initialText = defaultBlinkSketch(board);
-  const loadedText = data === null ? null : data.exists === false ? initialText : data.contents;
-  const fileExists = data !== null && data.exists !== false;
+  const { data: listing, refresh: refreshListing } = useEnvironmentQuery(listingQuery, m);
+  const fileNames = (() => {
+    const names = new Set<string>([SKETCH_PRIMARY_FILE]);
+    for (const entry of listing?.entries ?? []) {
+      if (entry.kind !== "file") continue;
+      const name = entry.path.split(/[\\/]/).pop() ?? entry.path;
+      if (isSketchFile(name)) names.add(name);
+    }
+    return [...names].sort((a, b) =>
+      a === SKETCH_PRIMARY_FILE ? -1 : b === SKETCH_PRIMARY_FILE ? 1 : a.localeCompare(b),
+    );
+  })();
 
-  const [content, setContent] = useState<string | null>(null);
-  const [savedContent, setSavedContent] = useState<string | null>(null);
+  const [activeFile, setActiveFile] = useState(SKETCH_PRIMARY_FILE);
+  const [docs, setDocs] = useState<
+    Record<string, { readonly content: string; readonly saved: string | null }>
+  >({});
+  const [newFileName, setNewFileName] = useState<string | null>(null);
   const [status, setStatus] = useState<SketchStatus>(null);
   const [busy, setBusy] = useState<"save" | "compile" | "upload" | null>(null);
   const [entries, setEntries] = useState<readonly SketchConsoleEntry[]>([]);
@@ -1036,19 +1071,40 @@ function SketchTab({
   const [selectedPort, setSelectedPort] = useState("");
   const [fqbn, setFqbn] = useState("");
   const gutterRef = useRef<HTMLDivElement>(null);
+  const highlightRef = useRef<HTMLDivElement>(null);
   const nextEntryId = useRef(0);
 
-  const seedEditor = useEffectEvent((text: string, exists: boolean) => {
-    setContent(text);
-    setSavedContent(exists ? text : null);
-    setStatus(exists ? null : "new");
+  const readQuery =
+    cwd === undefined
+      ? null
+      : projectEnvironment.readFile({
+          environmentId,
+          input: {
+            cwd,
+            relativePath: sketchFileRelativePath(activeFile),
+            allowMissing: true,
+          },
+        });
+  const { data, error: readError, isPending, refresh } = useEnvironmentQuery(readQuery, m);
+
+  const seedDocument = useEffectEvent((text: string, exists: boolean) => {
+    setDocs((current) =>
+      current[activeFile] !== undefined
+        ? current
+        : { ...current, [activeFile]: { content: text, saved: exists ? text : null } },
+    );
   });
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- seeds the editor from the workspace read, including the missing-file default
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- seeds each opened sketch file from its workspace read
   useEffect(() => {
-    if (loadedText === null) return;
-    // oxlint-disable-next-line react/set-state-in-effect -- copies the completed read into the editable buffer once
-    seedEditor(loadedText, fileExists);
-  }, [loadedText, fileExists]);
+    if (data === null) return;
+    const exists = data.exists !== false;
+    const text = exists
+      ? data.contents
+      : activeFile === SKETCH_PRIMARY_FILE
+        ? defaultBlinkSketch(board)
+        : "";
+    seedDocument(text, exists);
+  }, [data, activeFile, board]);
 
   const reportReadError = useEffectEvent((message: string) => {
     onError(message);
@@ -1056,7 +1112,6 @@ function SketchTab({
   });
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- surfaces a failed workspace read in the shared error banner
   useEffect(() => {
-    // oxlint-disable-next-line react/set-state-in-effect -- a failed read marks the sketch status once
     if (readError !== null) reportReadError(readError);
   }, [readError]);
 
@@ -1088,14 +1143,31 @@ function SketchTab({
     setEntries((current) => [...current, { ...entry, id }]);
   };
 
-  const save = async (): Promise<boolean> => {
-    if (cwd === undefined || content === null || !canWriteFiles) return false;
-    setBusy("save");
+  const activeDoc = docs[activeFile];
+  const content = activeDoc?.content ?? "";
+  const dirty = activeDoc !== undefined && activeDoc.content !== activeDoc.saved;
+  const lineCount = content === "" ? 1 : content.split("\n").length;
+  const lineKeys: number[] = [];
+  let lineOffset = 0;
+  for (const line of highlighted) {
+    lineKeys.push(lineOffset);
+    lineOffset += line.reduce((total, token) => total + token.text.length, 0) + 1;
+  }
+  const highlighted = highlightSketch(content);
+
+  const updateContent = (value: string) => {
+    setDocs((current) => ({
+      ...current,
+      [activeFile]: { content: value, saved: current[activeFile]?.saved ?? null },
+    }));
+  };
+
+  const saveFile = async (name: string, text: string): Promise<boolean> => {
+    if (cwd === undefined || !canWriteFiles) return false;
     const result = await writeFile({
       environmentId,
-      input: { cwd, relativePath: SKETCH_RELATIVE_PATH, contents: content },
+      input: { cwd, relativePath: sketchFileRelativePath(name), contents: text },
     });
-    setBusy(null);
     if (result._tag === "Failure") {
       if (!isAtomCommandInterrupted(result)) {
         onError(thrownErrorMessage(squashAtomCommandFailure(result), m) ?? gt`An error occurred.`);
@@ -1103,19 +1175,62 @@ function SketchTab({
       }
       return false;
     }
-    setSavedContent(content);
+    setDocs((current) =>
+      current[name] === undefined
+        ? current
+        : { ...current, [name]: { content: current[name].content, saved: current[name].content } },
+    );
+    return true;
+  };
+
+  const save = async (): Promise<boolean> => {
+    if (!dirty) return true;
+    setBusy("save");
+    const ok = await saveFile(activeFile, content);
+    setBusy(null);
+    if (!ok) return false;
     setStatus("saved");
     refresh();
+    refreshListing();
     return true;
+  };
+
+  const saveAll = async (): Promise<boolean> => {
+    for (const [name, doc] of Object.entries(docs)) {
+      if (doc.content === doc.saved) continue;
+      if (!(await saveFile(name, doc.content))) return false;
+    }
+    return true;
+  };
+
+  const createFile = async () => {
+    const name = (newFileName ?? "").trim();
+    if (
+      name === "" ||
+      !isSketchFile(name) ||
+      fileNames.includes(name) ||
+      cwd === undefined ||
+      !canWriteFiles
+    ) {
+      return;
+    }
+    if (!(await saveFile(name, ""))) return;
+    setDocs((current) => ({ ...current, [name]: { content: "", saved: "" } }));
+    setActiveFile(name);
+    setNewFileName(null);
+    refreshListing();
   };
 
   const runCompile = async () => {
     if (cwd === undefined || !canOperate || fqbn.trim() === "" || busy !== null) return;
-    if (content !== savedContent && !(await save())) return;
     setBusy("compile");
+    if (!(await saveAll())) {
+      setBusy(null);
+      return;
+    }
     const result = await compileSketch({
       environmentId,
-      input: { fqbn: fqbn.trim(), sketchPath: sketchAbsolutePath(cwd) },
+      input: { fqbn: fqbn.trim(), sketchPath: sketchFolderAbsolutePath(cwd) },
     });
     setBusy(null);
     if (result._tag === "Failure") {
@@ -1143,13 +1258,16 @@ function SketchTab({
     ) {
       return;
     }
-    if (content !== savedContent && !(await save())) return;
     setBusy("upload");
+    if (!(await saveAll())) {
+      setBusy(null);
+      return;
+    }
     const result = await uploadSketch({
       environmentId,
       input: {
         fqbn: fqbn.trim(),
-        sketchPath: sketchAbsolutePath(cwd),
+        sketchPath: sketchFolderAbsolutePath(cwd),
         port: selectedPort,
       },
     });
@@ -1169,8 +1287,6 @@ function SketchTab({
     setStatus(value.ok ? "upload-ok" : "upload-failed");
   };
 
-  const dirty = content !== null && content !== savedContent;
-  const lineCount = content === null ? 0 : content.split("\n").length;
   const statusNode = (() => {
     switch (status) {
       case "new":
@@ -1198,10 +1314,10 @@ function SketchTab({
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex flex-wrap items-center gap-2 border-b px-3 py-2">
         <span className="text-xs text-muted-foreground">
-          <T>Workspace file</T>
+          <T>Workspace folder</T>
         </span>
         <code className="min-w-0 truncate rounded bg-muted/50 px-1.5 py-0.5 font-mono text-xs">
-          {SKETCH_RELATIVE_PATH}
+          {SKETCH_DIRECTORY}/
         </code>
         {dirty ? (
           <Badge variant="outline" size="sm">
@@ -1212,7 +1328,7 @@ function SketchTab({
           size="xs"
           variant="outline"
           className="ms-auto"
-          disabled={!dirty || !canWriteFiles || busy !== null || content === null}
+          disabled={!dirty || !canWriteFiles || busy !== null}
           onClick={() => void save()}
         >
           {busy === "save" ? <T>Saving…</T> : <T>Save</T>}
@@ -1225,31 +1341,118 @@ function SketchTab({
             <T>No workspace path is available for this thread.</T>
           </p>
         ) : null}
-        <div className="flex min-h-56 flex-1 overflow-hidden rounded-md border bg-background font-mono text-xs">
-          <div
-            ref={gutterRef}
-            aria-hidden="true"
-            className="w-10 shrink-0 overflow-hidden border-e bg-muted/30 py-2 pe-2 text-end text-muted-foreground select-none"
-          >
-            {Array.from({ length: lineCount }, (_, index) => (
-              <div key={index} className="leading-5">
-                {index + 1}
-              </div>
-            ))}
+        <div className="flex min-h-56 flex-1 flex-col overflow-hidden rounded-md border bg-background font-mono text-xs">
+          <div className="flex items-center gap-1 overflow-x-auto border-b bg-muted/30 px-1 py-1">
+            {fileNames.map((name) => {
+              const doc = docs[name];
+              const fileDirty = doc !== undefined && doc.content !== doc.saved;
+              return (
+                <button
+                  key={name}
+                  type="button"
+                  onClick={() => setActiveFile(name)}
+                  className={cn(
+                    "flex shrink-0 items-center gap-1.5 rounded px-2 py-1 transition-colors",
+                    name === activeFile
+                      ? "bg-background text-foreground shadow-sm"
+                      : "text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  {name}
+                  {fileDirty ? <span className="size-1.5 rounded-full bg-primary" /> : null}
+                </button>
+              );
+            })}
+            {newFileName === null ? (
+              <Button
+                size="icon-tiny"
+                variant="ghost"
+                aria-label={gt`New sketch file`}
+                onClick={() => setNewFileName("")}
+              >
+                <Plus />
+              </Button>
+            ) : (
+              <Input
+                autoFocus
+                aria-label={gt`New sketch file name`}
+                className="h-6 w-32"
+                placeholder={gt`name.ino`}
+                value={newFileName}
+                onChange={(event) => setNewFileName(event.currentTarget.value)}
+                onBlur={() => setNewFileName(null)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") void createFile();
+                  if (event.key === "Escape") setNewFileName(null);
+                }}
+              />
+            )}
           </div>
-          <textarea
-            aria-label={gt`Sketch source`}
-            spellCheck={false}
-            readOnly={!canWriteFiles || cwd === undefined}
-            className="min-h-0 flex-1 resize-none bg-transparent p-2 leading-5 outline-none"
-            value={content ?? ""}
-            onChange={(event) => setContent(event.currentTarget.value)}
-            onScroll={(event) => {
-              if (gutterRef.current) {
-                gutterRef.current.scrollTop = event.currentTarget.scrollTop;
-              }
-            }}
-          />
+          <div className="flex min-h-0 flex-1">
+            <div
+              ref={gutterRef}
+              aria-hidden="true"
+              className="w-10 shrink-0 overflow-hidden border-e bg-muted/30 py-2 pe-2 text-end text-muted-foreground select-none"
+            >
+              {Array.from({ length: lineCount }, (_, index) => (
+                <div key={index} className="leading-5">
+                  {index + 1}
+                </div>
+              ))}
+            </div>
+            <div className="relative min-w-0 flex-1">
+              <div
+                ref={highlightRef}
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 overflow-hidden p-2 leading-5 whitespace-pre"
+              >
+                {highlighted.map((line, index) => (
+                  <div key={lineKeys[index]}>
+                    {line.length === 0
+                      ? "\u00a0"
+                      : line.map((token, tokenIndex) => (
+                          <span
+                            key={line
+                              .slice(0, tokenIndex)
+                              .reduce((total, token) => total + token.text.length, 0)}
+                            className={SKETCH_TOKEN_CLASS[token.kind]}
+                          >
+                            {token.text}
+                          </span>
+                        ))}
+                  </div>
+                ))}
+              </div>
+              <textarea
+                aria-label={gt`Sketch source`}
+                spellCheck={false}
+                readOnly={!canWriteFiles || cwd === undefined}
+                className="absolute inset-0 size-full resize-none overflow-auto bg-transparent p-2 leading-5 text-transparent caret-foreground outline-none selection:bg-primary/30"
+                value={content}
+                onChange={(event) => updateContent(event.currentTarget.value)}
+                onKeyDown={(event) => {
+                  if (event.key !== "Tab") return;
+                  event.preventDefault();
+                  const editor = event.currentTarget;
+                  const start = editor.selectionStart;
+                  const end = editor.selectionEnd;
+                  updateContent(`${content.slice(0, start)}  ${content.slice(end)}`);
+                  requestAnimationFrame(() => {
+                    editor.selectionStart = start + 2;
+                    editor.selectionEnd = start + 2;
+                  });
+                }}
+                onScroll={(event) => {
+                  const target = event.currentTarget;
+                  if (gutterRef.current) gutterRef.current.scrollTop = target.scrollTop;
+                  if (highlightRef.current) {
+                    highlightRef.current.scrollTop = target.scrollTop;
+                    highlightRef.current.scrollLeft = target.scrollLeft;
+                  }
+                }}
+              />
+            </div>
+          </div>
         </div>
         <div className="flex min-h-5 items-center gap-2 text-xs">
           {statusNode !== null ? (
@@ -1369,3 +1572,14 @@ function SketchTab({
     </div>
   );
 }
+
+const SKETCH_TOKEN_CLASS: Record<SketchTokenKind, string> = {
+  plain: "",
+  comment: "text-muted-foreground italic",
+  string: "text-success-foreground",
+  number: "text-warning-foreground",
+  keyword: "text-primary",
+  type: "text-info-foreground",
+  preprocessor: "text-destructive-foreground",
+  function: "text-foreground",
+};

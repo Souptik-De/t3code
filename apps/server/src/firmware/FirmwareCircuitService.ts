@@ -388,6 +388,25 @@ export function parseConfiguredBoardManagerUrls(configDumpJson: string): Set<str
   return urls;
 }
 
+class ArduinoLibraryCopyError extends Schema.TaggedError<ArduinoLibraryCopyError>()(
+  "ArduinoLibraryCopyError",
+  { cause: Schema.Defect() },
+) {}
+
+/** Reads `directories.user` from `arduino-cli config dump --format json`. */
+export function parseConfiguredUserDirectory(configDumpJson: string): string | undefined {
+  try {
+    const parsed = JSON.parse(configDumpJson) as {
+      config?: { directories?: { user?: unknown } };
+      directories?: { user?: unknown };
+    };
+    const user = parsed.config?.directories?.user ?? parsed.directories?.user;
+    return typeof user === "string" && user.length > 0 ? user : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 const firstExistingPath = (candidates: ReadonlyArray<string>): string | undefined =>
   candidates.find((candidate) => {
     try {
@@ -741,12 +760,62 @@ const make = Effect.gen(function* () {
             }
           }
 
+          const importedLibraries: string[] = [];
+          let sharedLibrariesDir: string | undefined;
+          if (sketchbookDir !== undefined) {
+            const ideLibraries = NodePath.join(sketchbookDir, "libraries");
+            const hasIdeLibraries = yield* fileSystem
+              .exists(ideLibraries)
+              .pipe(Effect.orElseSucceed(() => false));
+            if (hasIdeLibraries) {
+              const dump = yield* runArduinoCli(
+                ["config", "dump", "--format", "json"],
+                30_000,
+              ).pipe(Effect.orElseSucceed(() => ({ code: 1, stdout: "", stderr: "" })));
+              const cliUser =
+                dump.code === 0 ? parseConfiguredUserDirectory(dump.stdout) : undefined;
+              const cliLibraries =
+                cliUser === undefined ? ideLibraries : NodePath.join(cliUser, "libraries");
+              if (cliLibraries === ideLibraries) {
+                // arduino-cli is already pointed at the IDE's sketchbook, so nothing is copied.
+                sharedLibrariesDir = ideLibraries;
+              } else {
+                yield* fileSystem
+                  .makeDirectory(cliLibraries, { recursive: true })
+                  .pipe(Effect.orElseSucceed(() => undefined));
+                const libraryNames = yield* fileSystem
+                  .readDirectory(ideLibraries)
+                  .pipe(Effect.orElseSucceed(() => []));
+                for (const name of libraryNames) {
+                  const destination = NodePath.join(cliLibraries, name);
+                  const alreadyThere = yield* fileSystem
+                    .exists(destination)
+                    .pipe(Effect.orElseSucceed(() => true));
+                  if (alreadyThere) continue;
+                  const copied = yield* Effect.tryPromise({
+                    try: () =>
+                      NodeFS.promises.cp(NodePath.join(ideLibraries, name), destination, {
+                        recursive: true,
+                      }),
+                    catch: (cause) => new ArduinoLibraryCopyError({ cause }),
+                  }).pipe(
+                    Effect.as(true),
+                    Effect.orElseSucceed(() => false),
+                  );
+                  if (copied) importedLibraries.push(name);
+                }
+              }
+            }
+          }
+
           return {
             detected,
             ...(idePath === undefined ? {} : { idePath }),
             ...(dataDir === undefined ? {} : { dataDir }),
             ...(sketchbookDir === undefined ? {} : { sketchbookDir }),
             importedBoardManagerUrls,
+            ...(importedLibraries.length === 0 ? {} : { importedLibraries }),
+            ...(sharedLibrariesDir === undefined ? {} : { sharedLibrariesDir }),
           } satisfies FirmwareIdeImportResult;
         }).pipe(
           Effect.withSpan("FirmwareCircuitService.ideImport"),

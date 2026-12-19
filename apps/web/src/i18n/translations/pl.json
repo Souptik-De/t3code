@@ -14073,6 +14073,9 @@
   "b7c43157c64ad583": "Port szeregowy",
   "850e294d39b16d71": "Wybierz port",
   "39d88524456ef6f5": "Prędkość transmisji",
+  "f78a60a42b6eb3d5": "Nowy plik szkicu",
+  "15e31b53fed4de4c": "Nazwa nowego pliku szkicu",
+  "584df827c0b210a3": "nazwa.ino",
   "c63a5e82df27afd1": "Źródło szkicu",
   "7cc22ea6ba428faf": "FQBN płytki",
   "33ec8fb2f98a2a73": "np. arduino:avr:uno",
@@ -14118,6 +14121,15 @@
     " board manager URL(s)."
   ],
   "8ee808017f6fd624": "No new board manager URLs to import.",
+  "3b15942d74cfa4fe": [
+    "Zaimportowano ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " bibliotek z Arduino IDE."
+  ],
+  "51b9240bc96e1d69": "Biblioteki są już udostępniane z Arduino IDE w",
   "732ea7cf1c004a7a": "No Arduino IDE installation or folders were found on the server host.",
   "02ba3506504d904a": "arduino-cli nie jest dost?pne na ho?cie serwera, wi?c wyszukiwanie i instalowanie p?ytek jest tutaj niedost?pne. Zainstaluj tam arduino-cli i wyszukaj ponownie.",
   "799e3d5e1977afe6": "Brak płytek pasujących do wyszukiwania.",
@@ -14145,7 +14157,7 @@
   "371cef43491adad1": "Kompilacja nie powiodła się.",
   "9b31ebd90ef76ab4": "Wgrywanie zakończone.",
   "7c9f4821c2feb653": "Wgrywanie nie powiodło się.",
-  "15f823a1fdd9875d": "Plik obszaru roboczego",
+  "a80f6d931edef872": "Folder obszaru roboczego",
   "f1c2b5efcc7cc7e7": "Niezapisane zmiany",
   "25f0ef18e9a409d2": "Dla tego wątku nie jest dostępna ścieżka obszaru roboczego.",
   "dffe3d331cf102d1": "Ładowanie szkicu…",

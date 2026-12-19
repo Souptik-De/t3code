@@ -13029,6 +13029,9 @@
   "b7c43157c64ad583": "Porta serial",
   "850e294d39b16d71": "Selecionar uma porta",
   "39d88524456ef6f5": "Taxa de baud",
+  "f78a60a42b6eb3d5": "Novo arquivo de sketch",
+  "15e31b53fed4de4c": "Nome do novo arquivo de sketch",
+  "584df827c0b210a3": "nome.ino",
   "c63a5e82df27afd1": "Código-fonte do sketch",
   "7cc22ea6ba428faf": "FQBN da placa",
   "33ec8fb2f98a2a73": "p. ex.: arduino:avr:uno",
@@ -13074,6 +13077,15 @@
     " board manager URL(s)."
   ],
   "8ee808017f6fd624": "No new board manager URLs to import.",
+  "3b15942d74cfa4fe": [
+    "Importadas ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " bibliotecas do Arduino IDE."
+  ],
+  "51b9240bc96e1d69": "As bibliotecas já são compartilhadas com o Arduino IDE em",
   "732ea7cf1c004a7a": "No Arduino IDE installation or folders were found on the server host.",
   "02ba3506504d904a": "O arduino-cli n?o est? dispon?vel no host do servidor, ent?o n?o ? poss?vel buscar ou instalar placas aqui. Instale o arduino-cli nesse host e pesquise novamente.",
   "799e3d5e1977afe6": "Nenhuma placa corresponde a esta busca.",
@@ -13101,7 +13113,7 @@
   "371cef43491adad1": "A compilação falhou.",
   "9b31ebd90ef76ab4": "Envio concluído.",
   "7c9f4821c2feb653": "O envio falhou.",
-  "15f823a1fdd9875d": "Arquivo do espaço de trabalho",
+  "a80f6d931edef872": "Pasta do espaço de trabalho",
   "f1c2b5efcc7cc7e7": "Alterações não salvas",
   "25f0ef18e9a409d2": "Não há um caminho de espaço de trabalho disponível para esta conversa.",
   "dffe3d331cf102d1": "Carregando sketch…",

@@ -13067,6 +13067,9 @@
   "b7c43157c64ad583": "Port série",
   "850e294d39b16d71": "Sélectionner un port",
   "39d88524456ef6f5": "Débit en bauds",
+  "f78a60a42b6eb3d5": "Nouveau fichier de sketch",
+  "15e31b53fed4de4c": "Nom du nouveau fichier de sketch",
+  "584df827c0b210a3": "nom.ino",
   "c63a5e82df27afd1": "Source du sketch",
   "7cc22ea6ba428faf": "FQBN de la carte",
   "33ec8fb2f98a2a73": "p. ex. arduino:avr:uno",
@@ -13112,6 +13115,15 @@
     " board manager URL(s)."
   ],
   "8ee808017f6fd624": "No new board manager URLs to import.",
+  "3b15942d74cfa4fe": [
+    "Importation de ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " bibliothèques depuis l'IDE Arduino."
+  ],
+  "51b9240bc96e1d69": "Les bibliothèques sont déjà partagées avec l'IDE Arduino dans",
   "732ea7cf1c004a7a": "No Arduino IDE installation or folders were found on the server host.",
   "02ba3506504d904a": "arduino-cli n?est pas disponible sur l?h?te du serveur ; la recherche et l?installation de cartes sont donc indisponibles ici. Installez arduino-cli sur cet h?te puis relancez la recherche.",
   "799e3d5e1977afe6": "Aucune carte ne correspond à cette recherche.",
@@ -13139,7 +13151,7 @@
   "371cef43491adad1": "Échec de la compilation.",
   "9b31ebd90ef76ab4": "Téléversement terminé.",
   "7c9f4821c2feb653": "Échec du téléversement.",
-  "15f823a1fdd9875d": "Fichier de l'espace de travail",
+  "a80f6d931edef872": "Dossier de l'espace de travail",
   "f1c2b5efcc7cc7e7": "Modifications non enregistrées",
   "25f0ef18e9a409d2": "Aucun chemin d'espace de travail n'est disponible pour ce fil.",
   "dffe3d331cf102d1": "Chargement du sketch…",

@@ -12799,6 +12799,9 @@
   "b7c43157c64ad583": "Serial port",
   "850e294d39b16d71": "Select a port",
   "39d88524456ef6f5": "Baud rate",
+  "f78a60a42b6eb3d5": "New sketch file",
+  "15e31b53fed4de4c": "New sketch file name",
+  "584df827c0b210a3": "name.ino",
   "c63a5e82df27afd1": "Sketch source",
   "7cc22ea6ba428faf": "Board FQBN",
   "33ec8fb2f98a2a73": "e.g. arduino:avr:uno",
@@ -12844,6 +12847,15 @@
     " board manager URL(s)."
   ],
   "8ee808017f6fd624": "No new board manager URLs to import.",
+  "3b15942d74cfa4fe": [
+    "Imported ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " libraries from the Arduino IDE."
+  ],
+  "51b9240bc96e1d69": "Libraries are already shared with the Arduino IDE at",
   "732ea7cf1c004a7a": "No Arduino IDE installation or folders were found on the server host.",
   "02ba3506504d904a": "arduino-cli is not available on the server host, so board search and install are unavailable here. Install arduino-cli there and search again.",
   "799e3d5e1977afe6": "No boards match this search.",
@@ -12871,7 +12883,7 @@
   "371cef43491adad1": "Compile failed.",
   "9b31ebd90ef76ab4": "Upload finished.",
   "7c9f4821c2feb653": "Upload failed.",
-  "15f823a1fdd9875d": "Workspace file",
+  "a80f6d931edef872": "Workspace folder",
   "f1c2b5efcc7cc7e7": "Unsaved changes",
   "25f0ef18e9a409d2": "No workspace path is available for this thread.",
   "dffe3d331cf102d1": "Loading sketch…",

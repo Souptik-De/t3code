@@ -12983,6 +12983,9 @@
   "b7c43157c64ad583": "Puerto serie",
   "850e294d39b16d71": "Seleccionar un puerto",
   "39d88524456ef6f5": "Velocidad de baudios",
+  "f78a60a42b6eb3d5": "Nuevo archivo de sketch",
+  "15e31b53fed4de4c": "Nombre del nuevo archivo de sketch",
+  "584df827c0b210a3": "nombre.ino",
   "c63a5e82df27afd1": "Código fuente del sketch",
   "7cc22ea6ba428faf": "FQBN de la placa",
   "33ec8fb2f98a2a73": "p. ej. arduino:avr:uno",
@@ -13028,6 +13031,15 @@
     " board manager URL(s)."
   ],
   "8ee808017f6fd624": "No new board manager URLs to import.",
+  "3b15942d74cfa4fe": [
+    "Se importaron ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " bibliotecas desde Arduino IDE."
+  ],
+  "51b9240bc96e1d69": "Las bibliotecas ya se comparten con Arduino IDE en",
   "732ea7cf1c004a7a": "No Arduino IDE installation or folders were found on the server host.",
   "02ba3506504d904a": "arduino-cli no est? disponible en el host del servidor, as? que aqu? no se pueden buscar ni instalar placas. Instala arduino-cli all? y vuelve a buscar.",
   "799e3d5e1977afe6": "Ninguna placa coincide con esta búsqueda.",
@@ -13055,7 +13067,7 @@
   "371cef43491adad1": "La compilación falló.",
   "9b31ebd90ef76ab4": "Subida finalizada.",
   "7c9f4821c2feb653": "La subida falló.",
-  "15f823a1fdd9875d": "Archivo del espacio de trabajo",
+  "a80f6d931edef872": "Carpeta del espacio de trabajo",
   "f1c2b5efcc7cc7e7": "Cambios sin guardar",
   "25f0ef18e9a409d2": "No hay una ruta de espacio de trabajo disponible para este hilo.",
   "dffe3d331cf102d1": "Cargando sketch…",

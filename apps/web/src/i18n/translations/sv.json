@@ -12941,6 +12941,9 @@
   "b7c43157c64ad583": "Seriell port",
   "850e294d39b16d71": "Välj en port",
   "39d88524456ef6f5": "Baudhastighet",
+  "f78a60a42b6eb3d5": "Ny skissfil",
+  "15e31b53fed4de4c": "Namn på ny skissfil",
+  "584df827c0b210a3": "namn.ino",
   "c63a5e82df27afd1": "Sketchkällkod",
   "7cc22ea6ba428faf": "Kortets FQBN",
   "33ec8fb2f98a2a73": "t.ex. arduino:avr:uno",
@@ -12986,6 +12989,15 @@
     " board manager URL(s)."
   ],
   "8ee808017f6fd624": "No new board manager URLs to import.",
+  "3b15942d74cfa4fe": [
+    "Importerade ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " bibliotek från Arduino IDE."
+  ],
+  "51b9240bc96e1d69": "Bibliotek delas redan med Arduino IDE i",
   "732ea7cf1c004a7a": "No Arduino IDE installation or folders were found on the server host.",
   "02ba3506504d904a": "arduino-cli ?r inte tillg?ngligt p? serverv?rden, s? korts?kning och installation ?r inte tillg?ngligt h?r. Installera arduino-cli d?r och s?k igen.",
   "799e3d5e1977afe6": "Inga kort matchar den här sökningen.",
@@ -13013,7 +13025,7 @@
   "371cef43491adad1": "Kompileringen misslyckades.",
   "9b31ebd90ef76ab4": "Uppladdningen är klar.",
   "7c9f4821c2feb653": "Uppladdningen misslyckades.",
-  "15f823a1fdd9875d": "Arbetsytafil",
+  "a80f6d931edef872": "Arbetsytans mapp",
   "f1c2b5efcc7cc7e7": "Osparade ändringar",
   "25f0ef18e9a409d2": "Ingen arbetsytasökväg är tillgänglig för den här tråden.",
   "dffe3d331cf102d1": "Läser in sketch…",
