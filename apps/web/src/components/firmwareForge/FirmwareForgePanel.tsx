@@ -1,6 +1,6 @@
 import { T, useGT, Var } from "gt-react";
-import { BookOpen, Cable, CircuitBoard, Cpu, History, Info, X } from "lucide-react";
-import { useEffect, useEffectEvent, useState } from "react";
+import { BookOpen, Cable, CircuitBoard, Code2, Cpu, History, Info, X } from "lucide-react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import {
   isAtomCommandInterrupted,
@@ -8,7 +8,11 @@ import {
 } from "@t3tools/client-runtime/state/runtime";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import type { EnvironmentId, FirmwareBoard, ModelSelection, ThreadId } from "@t3tools/contracts";
-import { ProviderInstanceId } from "@t3tools/contracts";
+import {
+  AuthFilesystemWriteScope,
+  AuthTerminalOperateScope,
+  ProviderInstanceId,
+} from "@t3tools/contracts";
 
 import { m } from "~/i18n/messages";
 import { Alert, AlertDescription, AlertTitle } from "~/components/ui/alert";
@@ -18,14 +22,24 @@ import { Input } from "~/components/ui/input";
 import { Toggle, ToggleGroup } from "~/components/ui/toggle-group";
 import { useStableCallback } from "~/hooks/useStableCallback";
 import { useEnvironmentProviders } from "~/state/environments";
+import { projectEnvironment } from "~/state/projects";
+import { useEnvironmentQuery } from "~/state/query";
+import { useEnvironmentScope } from "~/state/session";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { firmwareEnvironment, useFirmwareCircuit, useFirmwareToolchain } from "~/state/firmware";
 import { WokwiCircuitView } from "./WokwiCircuitView";
 import { circuitAtStep, stepTitleForDisplay } from "./stepHistory";
+import { defaultBlinkSketch, SKETCH_RELATIVE_PATH, sketchAbsolutePath } from "./sketch";
 
-type Tab = "schematic" | "boards" | "libraries" | "serial";
+type Tab = "schematic" | "sketch" | "boards" | "libraries" | "serial";
 
-const TABS = ["schematic", "boards", "libraries", "serial"] as const satisfies readonly Tab[];
+const TABS = [
+  "schematic",
+  "sketch",
+  "boards",
+  "libraries",
+  "serial",
+] as const satisfies readonly Tab[];
 
 const MODEL_STORAGE_KEY = "t3code:firmware:generate-model";
 
@@ -67,10 +81,12 @@ function withBoardPart(
 export function FirmwareForgePanel({
   environmentId,
   threadId,
+  cwd,
   onClose,
 }: {
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
+  readonly cwd: string | undefined;
   readonly onClose: () => void;
 }) {
   const gt = useGT();
@@ -145,10 +161,12 @@ export function FirmwareForgePanel({
           {TABS.map((id) => (
             <Toggle key={id} value={id}>
               {id === "schematic" ? <CircuitBoard /> : null}
+              {id === "sketch" ? <Code2 /> : null}
               {id === "boards" ? <Cpu /> : null}
               {id === "libraries" ? <BookOpen /> : null}
               {id === "serial" ? <Cable /> : null}
               {id === "schematic" ? <T>Schematic</T> : null}
+              {id === "sketch" ? <T>Sketch</T> : null}
               {id === "boards" ? <T>Boards</T> : null}
               {id === "libraries" ? <T>Libraries</T> : null}
               {id === "serial" ? <T>Serial</T> : null}
@@ -352,6 +370,15 @@ export function FirmwareForgePanel({
               </div>
             </div>
           </>
+        ) : null}
+
+        {tab === "sketch" ? (
+          <SketchTab
+            environmentId={environmentId}
+            cwd={cwd}
+            board={circuit.board}
+            onError={setActionError}
+          />
         ) : null}
 
         {tab === "boards" ? (
@@ -798,6 +825,405 @@ function SerialTab({
             )}
           </p>
         )}
+      </div>
+    </div>
+  );
+}
+
+type SketchStatus =
+  | "new"
+  | "saved"
+  | "load-failed"
+  | "save-failed"
+  | "compile-ok"
+  | "compile-failed"
+  | "upload-ok"
+  | "upload-failed"
+  | null;
+
+interface SketchConsoleEntry {
+  readonly id: number;
+  readonly ok: boolean;
+  readonly output: string;
+  readonly error: string | undefined;
+}
+
+function SketchTab({
+  environmentId,
+  cwd,
+  board,
+  onError,
+}: {
+  readonly environmentId: EnvironmentId;
+  readonly cwd: string | undefined;
+  readonly board: string | undefined;
+  readonly onError: (message: string | null) => void;
+}) {
+  const gt = useGT();
+  const canWriteFiles = useEnvironmentScope(environmentId, AuthFilesystemWriteScope);
+  const canOperate = useEnvironmentScope(environmentId, AuthTerminalOperateScope);
+  const writeFile = useAtomCommand(projectEnvironment.writeFile, { reportFailure: false });
+  const listPorts = useAtomCommand(firmwareEnvironment.portsList, { reportFailure: false });
+  const compileSketch = useAtomCommand(firmwareEnvironment.compileSketch, { reportFailure: false });
+  const uploadSketch = useAtomCommand(firmwareEnvironment.uploadSketch, { reportFailure: false });
+
+  const readQuery =
+    cwd === undefined
+      ? null
+      : projectEnvironment.readFile({
+          environmentId,
+          input: { cwd, relativePath: SKETCH_RELATIVE_PATH, allowMissing: true },
+        });
+  const { data, error: readError, isPending, refresh } = useEnvironmentQuery(readQuery, m);
+  const initialText = defaultBlinkSketch(board);
+  const loadedText = data === null ? null : data.exists === false ? initialText : data.contents;
+  const fileExists = data !== null && data.exists !== false;
+
+  const [content, setContent] = useState<string | null>(null);
+  const [savedContent, setSavedContent] = useState<string | null>(null);
+  const [status, setStatus] = useState<SketchStatus>(null);
+  const [busy, setBusy] = useState<"save" | "compile" | "upload" | null>(null);
+  const [entries, setEntries] = useState<readonly SketchConsoleEntry[]>([]);
+  const [ports, setPorts] = useState<
+    ReadonlyArray<{
+      readonly address: string;
+      readonly label?: string | undefined;
+      readonly boardName?: string | undefined;
+      readonly boardFqbn?: string | undefined;
+    }>
+  >([]);
+  const [selectedPort, setSelectedPort] = useState("");
+  const [fqbn, setFqbn] = useState("");
+  const gutterRef = useRef<HTMLDivElement>(null);
+  const nextEntryId = useRef(0);
+
+  const seedEditor = useEffectEvent((text: string, exists: boolean) => {
+    setContent(text);
+    setSavedContent(exists ? text : null);
+    setStatus(exists ? null : "new");
+  });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- seeds the editor from the workspace read, including the missing-file default
+  useEffect(() => {
+    if (loadedText === null) return;
+    // oxlint-disable-next-line react/set-state-in-effect -- copies the completed read into the editable buffer once
+    seedEditor(loadedText, fileExists);
+  }, [loadedText, fileExists]);
+
+  const reportReadError = useEffectEvent((message: string) => {
+    onError(message);
+    setStatus("load-failed");
+  });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- surfaces a failed workspace read in the shared error banner
+  useEffect(() => {
+    // oxlint-disable-next-line react/set-state-in-effect -- a failed read marks the sketch status once
+    if (readError !== null) reportReadError(readError);
+  }, [readError]);
+
+  const refreshPorts = useStableCallback(async () => {
+    const result = await listPorts({ environmentId, input: {} });
+    if (result._tag === "Failure") {
+      if (!isAtomCommandInterrupted(result)) {
+        onError(thrownErrorMessage(squashAtomCommandFailure(result), m) ?? gt`An error occurred.`);
+      }
+      return;
+    }
+    setPorts(result.value.ports);
+    if (!selectedPort && result.value.ports[0]) {
+      const first = result.value.ports[0];
+      setSelectedPort(first.address);
+      if (first.boardFqbn) setFqbn(first.boardFqbn);
+    }
+  });
+  const loadPortsOnMount = useEffectEvent(() => {
+    void refreshPorts();
+  });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- loads real board ports when the sketch tab mounts
+  useEffect(() => {
+    loadPortsOnMount();
+  }, []);
+
+  const appendEntry = (entry: Omit<SketchConsoleEntry, "id">) => {
+    const id = nextEntryId.current++;
+    setEntries((current) => [...current, { ...entry, id }]);
+  };
+
+  const save = async (): Promise<boolean> => {
+    if (cwd === undefined || content === null || !canWriteFiles) return false;
+    setBusy("save");
+    const result = await writeFile({
+      environmentId,
+      input: { cwd, relativePath: SKETCH_RELATIVE_PATH, contents: content },
+    });
+    setBusy(null);
+    if (result._tag === "Failure") {
+      if (!isAtomCommandInterrupted(result)) {
+        onError(thrownErrorMessage(squashAtomCommandFailure(result), m) ?? gt`An error occurred.`);
+        setStatus("save-failed");
+      }
+      return false;
+    }
+    setSavedContent(content);
+    setStatus("saved");
+    refresh();
+    return true;
+  };
+
+  const runCompile = async () => {
+    if (cwd === undefined || !canOperate || fqbn.trim() === "" || busy !== null) return;
+    if (content !== savedContent && !(await save())) return;
+    setBusy("compile");
+    const result = await compileSketch({
+      environmentId,
+      input: { fqbn: fqbn.trim(), sketchPath: sketchAbsolutePath(cwd) },
+    });
+    setBusy(null);
+    if (result._tag === "Failure") {
+      if (!isAtomCommandInterrupted(result)) {
+        const message =
+          thrownErrorMessage(squashAtomCommandFailure(result), m) ?? gt`An error occurred.`;
+        onError(message);
+        setStatus("compile-failed");
+        appendEntry({ ok: false, output: "", error: message });
+      }
+      return;
+    }
+    const value = result.value;
+    appendEntry({ ok: value.ok, output: value.output, error: value.error });
+    setStatus(value.ok ? "compile-ok" : "compile-failed");
+  };
+
+  const runUpload = async () => {
+    if (
+      cwd === undefined ||
+      !canOperate ||
+      selectedPort === "" ||
+      fqbn.trim() === "" ||
+      busy !== null
+    ) {
+      return;
+    }
+    if (content !== savedContent && !(await save())) return;
+    setBusy("upload");
+    const result = await uploadSketch({
+      environmentId,
+      input: {
+        fqbn: fqbn.trim(),
+        sketchPath: sketchAbsolutePath(cwd),
+        port: selectedPort,
+      },
+    });
+    setBusy(null);
+    if (result._tag === "Failure") {
+      if (!isAtomCommandInterrupted(result)) {
+        const message =
+          thrownErrorMessage(squashAtomCommandFailure(result), m) ?? gt`An error occurred.`;
+        onError(message);
+        setStatus("upload-failed");
+        appendEntry({ ok: false, output: "", error: message });
+      }
+      return;
+    }
+    const value = result.value;
+    appendEntry({ ok: value.ok, output: value.output, error: value.error });
+    setStatus(value.ok ? "upload-ok" : "upload-failed");
+  };
+
+  const dirty = content !== null && content !== savedContent;
+  const lineCount = content === null ? 0 : content.split("\n").length;
+  const statusNode = (() => {
+    switch (status) {
+      case "new":
+        return <T>New sketch. Save to create the file.</T>;
+      case "saved":
+        return <T>Saved.</T>;
+      case "load-failed":
+        return <T>Could not load the sketch.</T>;
+      case "save-failed":
+        return <T>Could not save the sketch.</T>;
+      case "compile-ok":
+        return <T>Compile finished.</T>;
+      case "compile-failed":
+        return <T>Compile failed.</T>;
+      case "upload-ok":
+        return <T>Upload finished.</T>;
+      case "upload-failed":
+        return <T>Upload failed.</T>;
+      default:
+        return null;
+    }
+  })();
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="flex flex-wrap items-center gap-2 border-b px-3 py-2">
+        <span className="text-xs text-muted-foreground">
+          <T>Workspace file</T>
+        </span>
+        <code className="min-w-0 truncate rounded bg-muted/50 px-1.5 py-0.5 font-mono text-xs">
+          {SKETCH_RELATIVE_PATH}
+        </code>
+        {dirty ? (
+          <Badge variant="outline" size="sm">
+            <T>Unsaved changes</T>
+          </Badge>
+        ) : null}
+        <Button
+          size="xs"
+          variant="outline"
+          className="ms-auto"
+          disabled={!dirty || !canWriteFiles || busy !== null || content === null}
+          onClick={() => void save()}
+        >
+          {busy === "save" ? <T>Saving…</T> : <T>Save</T>}
+        </Button>
+      </div>
+
+      <div className="flex min-h-0 flex-1 flex-col gap-2 p-3">
+        {cwd === undefined ? (
+          <p className="text-xs text-destructive">
+            <T>No workspace path is available for this thread.</T>
+          </p>
+        ) : null}
+        <div className="flex min-h-56 flex-1 overflow-hidden rounded-md border bg-background font-mono text-xs">
+          <div
+            ref={gutterRef}
+            aria-hidden="true"
+            className="w-10 shrink-0 overflow-hidden border-e bg-muted/30 py-2 pe-2 text-end text-muted-foreground select-none"
+          >
+            {Array.from({ length: lineCount }, (_, index) => (
+              <div key={index} className="leading-5">
+                {index + 1}
+              </div>
+            ))}
+          </div>
+          <textarea
+            aria-label={gt`Sketch source`}
+            spellCheck={false}
+            readOnly={!canWriteFiles || cwd === undefined}
+            className="min-h-0 flex-1 resize-none bg-transparent p-2 leading-5 outline-none"
+            value={content ?? ""}
+            onChange={(event) => setContent(event.currentTarget.value)}
+            onScroll={(event) => {
+              if (gutterRef.current) {
+                gutterRef.current.scrollTop = event.currentTarget.scrollTop;
+              }
+            }}
+          />
+        </div>
+        <div className="flex min-h-5 items-center gap-2 text-xs">
+          {statusNode !== null ? (
+            <p
+              className={
+                status === "load-failed" ||
+                status === "save-failed" ||
+                status === "compile-failed" ||
+                status === "upload-failed"
+                  ? "text-destructive"
+                  : "text-muted-foreground"
+              }
+            >
+              {statusNode}
+            </p>
+          ) : isPending ? (
+            <p className="text-muted-foreground">
+              <T>Loading sketch…</T>
+            </p>
+          ) : null}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 border-t pt-2">
+          <Button
+            size="xs"
+            variant="outline"
+            disabled={!canOperate || busy !== null || fqbn.trim() === "" || cwd === undefined}
+            onClick={() => void runCompile()}
+          >
+            {busy === "compile" ? <T>Compiling…</T> : <T>Compile</T>}
+          </Button>
+          <Button
+            size="xs"
+            disabled={
+              !canOperate ||
+              busy !== null ||
+              selectedPort === "" ||
+              fqbn.trim() === "" ||
+              cwd === undefined
+            }
+            onClick={() => void runUpload()}
+          >
+            {busy === "upload" ? <T>Uploading…</T> : <T>Upload</T>}
+          </Button>
+          <Button size="xs" variant="ghost" onClick={() => void refreshPorts()}>
+            <T>Refresh ports</T>
+          </Button>
+          <select
+            aria-label={gt`Serial port`}
+            className="h-7 min-w-0 flex-1 rounded-md border bg-background px-1.5 text-xs"
+            value={selectedPort}
+            onChange={(event) => {
+              const address = event.currentTarget.value;
+              setSelectedPort(address);
+              const port = ports.find((candidate) => candidate.address === address);
+              if (port?.boardFqbn) setFqbn(port.boardFqbn);
+            }}
+          >
+            <option value="">{gt`Select a port`}</option>
+            {ports.map((port) => (
+              <option key={port.address} value={port.address}>
+                {port.address}
+                {port.boardName ? ` · ${port.boardName}` : port.label ? ` · ${port.label}` : ""}
+              </option>
+            ))}
+          </select>
+          <div className="w-44 shrink-0">
+            <Input
+              aria-label={gt`Board FQBN`}
+              value={fqbn}
+              placeholder={gt`e.g. arduino:avr:uno`}
+              onChange={(event) => setFqbn(event.currentTarget.value)}
+            />
+          </div>
+        </div>
+
+        <div className="flex min-h-24 flex-1 flex-col overflow-hidden rounded-md border bg-background">
+          <div className="flex items-center gap-2 border-b bg-muted/30 px-2 py-1">
+            <span className="text-xs text-muted-foreground">
+              <T>Command output</T>
+            </span>
+            <Button
+              size="xs"
+              variant="ghost"
+              className="ms-auto"
+              disabled={entries.length === 0}
+              onClick={() => setEntries([])}
+            >
+              <T>Clear</T>
+            </Button>
+          </div>
+          <div className="min-h-0 flex-1 overflow-auto p-3 font-mono text-xs">
+            {entries.length === 0 ? (
+              <p className="text-muted-foreground">
+                <T>No command output yet.</T>
+              </p>
+            ) : (
+              entries.map((entry) =>
+                entry.output.length > 0 || (entry.error ?? "").length > 0 ? (
+                  <pre
+                    key={entry.id}
+                    className={
+                      entry.ok
+                        ? "whitespace-pre-wrap text-foreground"
+                        : "whitespace-pre-wrap text-destructive"
+                    }
+                  >
+                    {entry.output}
+                    {entry.error ? `\n${entry.error}` : ""}
+                  </pre>
+                ) : null,
+              )
+            )}
+          </div>
+        </div>
       </div>
     </div>
   );
