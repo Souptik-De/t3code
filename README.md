@@ -13,6 +13,24 @@ It works with Claude Code, Codex, OpenCode, Grok Build, Antigravity, Kiro, Pi, M
 
 This is a personal fork maintained by [@Souptik-De](https://github.com/Souptik-De). It is not a product and comes with no support.
 
+## Install s3
+
+The Windows installer is published on this fork's [Releases](https://github.com/Souptik-De/t3code/releases). The short install URL is `https://install.soaptic.xyz` once its deployment is live; the GitHub source works today:
+
+```powershell
+# Git Bash / MSYS on Windows
+curl -fsSL https://raw.githubusercontent.com/Souptik-De/t3code/main/scripts/install-s3.sh | sh
+```
+
+```powershell
+# PowerShell: download the latest installer
+$url = (Invoke-RestMethod https://api.github.com/repos/Souptik-De/t3code/releases/latest).assets |
+  Where-Object name -like "*.exe" | Select-Object -First 1 -ExpandProperty browser_download_url
+Invoke-WebRequest $url -OutFile s3-installer.exe
+```
+
+Or download `s3-<version>-x64.exe` from [Releases](https://github.com/Souptik-De/t3code/releases) and run it. The installer installs s3 for the current user.
+
 ## What you get
 
 - **Your subscriptions.** s3 does not resell tokens. It drives the agents you are already signed in to.
